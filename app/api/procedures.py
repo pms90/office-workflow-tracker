@@ -1,10 +1,11 @@
 from typing import List, Optional
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
 from app.db import get_db
-from app.models.models import User, Role, Procedure, ProcedureLog, ProcedureStatus, Comment
+from app.models.models import User, Role, Procedure, ProcedureLog, ProcedureStatus, Comment, ProcedurePriority, ProcedureView
 from app.schemas import procedure as procedure_schema
 from app.api.deps import get_current_user, check_role
 
@@ -12,7 +13,6 @@ router = APIRouter()
 
 
 def add_system_comment(db: Session, procedure_id: int, user_id: int, text: str):
-    """Función auxiliar para registrar eventos del sistema en la bitácora."""
     db_comment = Comment(
         procedure_id=procedure_id,
         user_id=user_id,
@@ -38,8 +38,6 @@ def read_procedures(
     limit: int = 100
 ):
     query = db.query(Procedure)
-    
-    # RBAC: Filtrado por nivel
     if current_user.role == Role.BOSS:
         pass 
     elif current_user.role == Role.MANAGER:
@@ -49,13 +47,61 @@ def read_procedures(
         
     procedures = query.offset(skip).limit(limit).all()
     
-    # Inyectar el username en cada comentario (para que el esquema de Pydantic lo capture)
     for p in procedures:
+        # Inyectar username del asignado
+        if p.assigned_id:
+            assigned = db.query(User).filter(User.id == p.assigned_id).first()
+            p.assigned_username = assigned.username if assigned else "Desconocido"
+        
+        # Inyectar username de los comentarios
         for c in p.comments:
             user = db.query(User).filter(User.id == c.user_id).first()
             c.username = user.username if user else "Desconocido"
+        
+        # Calcular notificaciones no leídas
+        view = db.query(ProcedureView).filter(
+            ProcedureView.user_id == current_user.id,
+            ProcedureView.procedure_id == p.id
+        ).first()
+        
+        last_viewed = view.last_viewed_at if view else datetime.min
+        
+        unread_logs = db.query(ProcedureLog).filter(
+            ProcedureLog.procedure_id == p.id,
+            ProcedureLog.timestamp > last_viewed,
+            ProcedureLog.changed_by_id != current_user.id
+        ).count()
+        
+        unread_comments = db.query(Comment).filter(
+            Comment.procedure_id == p.id,
+            Comment.created_at > last_viewed,
+            Comment.user_id != current_user.id
+        ).count()
+        
+        p.unread_count = unread_logs + unread_comments
             
     return procedures
+
+
+@router.post("/{procedure_id}/read")
+def mark_as_read(
+    procedure_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    view = db.query(ProcedureView).filter(
+        ProcedureView.user_id == current_user.id,
+        ProcedureView.procedure_id == procedure_id
+    ).first()
+    
+    if view:
+        view.last_viewed_at = datetime.utcnow()
+    else:
+        view = ProcedureView(user_id=current_user.id, procedure_id=procedure_id)
+        db.add(view)
+    
+    db.commit()
+    return {"status": "ok"}
 
 
 @router.post("/", response_model=procedure_schema.Procedure)
@@ -69,20 +115,23 @@ def create_procedure(
     if current_user.role == Role.MANAGER:
         sector_id = current_user.sector_id
 
+    priority = procedure_in.priority
+    if priority == ProcedurePriority.ALTA and current_user.role != Role.BOSS:
+        priority = ProcedurePriority.NORMAL
+
     db_obj = Procedure(
         title=procedure_in.title,
         description=procedure_in.description,
         sector_id=sector_id,
         creator_id=current_user.id,
-        assigned_id=procedure_in.assigned_id
+        assigned_id=procedure_in.assigned_id,
+        priority=priority
     )
     db.add(db_obj)
     db.commit()
     db.refresh(db_obj)
 
-    # Registro en Bitácora (Evento de Creación)
-    add_system_comment(db, db_obj.id, current_user.id, f"Trámite iniciado por {current_user.username}")
-    
+    add_system_comment(db, db_obj.id, current_user.id, f"Trámite iniciado por {current_user.username}. Prioridad: {db_obj.priority}")
     if db_obj.assigned_id:
         assigned_user = db.query(User).filter(User.id == db_obj.assigned_id).first()
         if assigned_user:
@@ -108,24 +157,23 @@ def update_procedure_status(
     if current_user.role == Role.WORKER and procedure.assigned_id != current_user.id:
         raise HTTPException(status_code=403, detail="No tienes permiso para actualizar este trámite")
 
-    # Registro de Trazabilidad y Nota de Bitácora si cambia el estado
+    if status_in.priority and status_in.priority != procedure.priority:
+        if current_user.role != Role.BOSS:
+            raise HTTPException(status_code=403, detail="Solo el Jefe de Área puede cambiar la prioridad")
+        
+        old_p = procedure.priority
+        new_p = status_in.priority
+        procedure.priority = new_p
+        add_system_comment(db, procedure.id, current_user.id, f"Prioridad actualizada: {old_p} -> {new_p}")
+
     if status_in.status and status_in.status != procedure.status:
         old_status = procedure.status
         new_status = status_in.status
-        
-        log_entry = ProcedureLog(
-            procedure_id=procedure.id,
-            old_status=old_status,
-            new_status=new_status,
-            changed_by_id=current_user.id
-        )
+        log_entry = ProcedureLog(procedure_id=procedure.id, old_status=old_status, new_status=new_status, changed_by_id=current_user.id)
         db.add(log_entry)
-        
-        # Nota Automática en Bitácora
         add_system_comment(db, procedure.id, current_user.id, f"Cambio de estado: {old_status} -> {new_status}")
         procedure.status = new_status
 
-    # Registro de Re-asignación
     if status_in.assigned_id and status_in.assigned_id != procedure.assigned_id and current_user.role >= Role.MANAGER:
         assigned_user = db.query(User).filter(User.id == status_in.assigned_id).first()
         if assigned_user:
@@ -156,15 +204,9 @@ def create_comment(
     if current_user.role == Role.WORKER and procedure.assigned_id != current_user.id:
         raise HTTPException(status_code=403, detail="No tienes permiso para comentar en este trámite")
 
-    db_comment = Comment(
-        procedure_id=procedure_id,
-        user_id=current_user.id,
-        text=comment_in.text
-    )
+    db_comment = Comment(procedure_id=procedure_id, user_id=current_user.id, text=comment_in.text)
     db.add(db_comment)
     db.commit()
     db.refresh(db_comment)
-    
-    # Inyectar username para la respuesta inmediata del frontend
     db_comment.username = current_user.username
     return db_comment

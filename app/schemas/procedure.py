@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 from pydantic import BaseModel, ConfigDict
-from app.models.models import ProcedureStatus
+from app.models.models import ProcedureStatus, ProcedurePriority
 
 
 class CommentBase(BaseModel):
@@ -33,6 +33,7 @@ class ProcedureBase(BaseModel):
     title: str
     description: Optional[str] = None
     status: ProcedureStatus = ProcedureStatus.PENDING
+    priority: ProcedurePriority = ProcedurePriority.NORMAL
 
 
 class ProcedureCreate(ProcedureBase):
@@ -44,6 +45,7 @@ class ProcedureUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     status: Optional[ProcedureStatus] = None
+    priority: Optional[ProcedurePriority] = None
     assigned_id: Optional[int] = None
 
 
@@ -51,7 +53,9 @@ class Procedure(ProcedureBase):
     id: int
     creator_id: int
     assigned_id: Optional[int]
+    assigned_username: Optional[str] = None
     sector_id: int
+    unread_count: int = 0
     created_at: datetime
     updated_at: datetime
     comments: List[Comment] = []
