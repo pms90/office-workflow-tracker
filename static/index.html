@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARBA - Gestión de Trámites</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f8fafc; }
+        .blue-arba { color: #004a80; }
+        .bg-blue-arba { background-color: #004a80; }
+        .nav-item { @apply px-6 py-2 text-[11px] font-bold text-gray-500 uppercase tracking-[0.15em] transition-all duration-300 rounded-lg cursor-pointer !important; }
+        .nav-item:hover { @apply bg-blue-50 text-blue-800; }
+        .nav-item-active { @apply bg-blue-100 text-blue-900 shadow-sm; }
+        button, select, tr.hover-row { cursor: pointer !important; }
+        .btn-arba { @apply px-8 py-3 bg-[#004a80] text-white text-[10px] font-black uppercase tracking-[0.2em] rounded-md shadow-sm transition-all duration-300; }
+        .btn-arba:hover { @apply bg-[#003a66] shadow-lg -translate-y-0.5; }
+        .btn-logout { @apply px-4 py-2 text-[10px] font-bold text-red-600 border border-red-100 rounded-md hover:bg-red-600 hover:text-white transition-all duration-300; }
+        .table-header { @apply text-[10px] font-black text-gray-400 uppercase tracking-widest px-8 py-5 border-b border-gray-100; }
+        .table-cell { @apply px-8 py-6 text-sm text-gray-600 border-b border-gray-50; }
+        .hover-row:hover { @apply bg-blue-50/40; }
+        input, select, textarea { @apply w-full px-4 py-3 bg-white border border-gray-200 rounded-lg text-sm outline-none transition-all duration-300; }
+        input:focus, select:focus { @apply border-blue-400 ring-4 ring-blue-50; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <div id="authSection" class="flex items-center justify-center min-h-screen p-6 bg-slate-50">
+        <div class="bg-white p-12 w-full max-w-md rounded-3xl shadow-2xl border border-gray-100">
+            <div class="text-center mb-12">
+                <h1 class="text-5xl font-black italic blue-arba tracking-tighter select-none">ARBA</h1>
+                <p class="text-[9px] font-black text-gray-300 uppercase tracking-[0.5em] mt-4">Portal de Gestión Interna</p>
+            </div>
+            <form id="loginForm" class="space-y-6">
+                <div class="space-y-2">
+                    <label class="text-[9px] font-black text-gray-400 uppercase tracking-widest ml-1">Usuario</label>
+                    <input type="text" name="username" required placeholder="nombre.usuario">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[9px] font-black text-gray-400 uppercase tracking-widest ml-1">Contraseña</label>
+                    <input type="password" name="password" required placeholder="••••••••">
+                </div>
+                <div id="loginError" class="hidden text-red-600 text-[10px] font-black text-center py-3 bg-red-50 rounded-xl border border-red-100">ACCESO DENEGADO</div>
+                <button type="submit" class="w-full btn-arba mt-4">ENTRAR AL SISTEMA</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="dashboardSection" class="hidden flex flex-col min-h-screen">
+        <nav class="bg-white border-b border-gray-100 sticky top-0 z-50">
+            <div class="container mx-auto px-10 h-24 flex items-center justify-between">
+                <div class="flex items-center gap-20">
+                    <div class="flex flex-col cursor-default">
+                        <span class="text-3xl font-black italic blue-arba tracking-tighter">ARBA</span>
+                        <span class="text-[7px] font-black text-gray-300 uppercase tracking-[0.6em] -mt-1">Pcia. Buenos Aires</span>
+                    </div>
+                    <ul class="flex items-center gap-10" id="navbarLinks">
+                        <li id="nav-stats" onclick="switchTab('stats')" class="nav-item hidden">Estadísticas</li>
+                        <li id="nav-assign" onclick="switchTab('assign')" class="nav-item hidden">Asignaciones</li>
+                        <li id="nav-monitor" onclick="switchTab('monitor')" class="nav-item">Monitor</li>
+                    </ul>
+                </div>
+                <div class="flex items-center gap-10">
+                    <div class="text-right border-r pr-8 border-gray-100">
+                        <p class="text-[9px] font-black text-blue-500 uppercase tracking-widest mb-1" id="userRoleDisplay"></p>
+                        <p class="text-sm font-black text-gray-800" id="userNameDisplay"></p>
+                    </div>
+                    <button onclick="logout()" class="btn-logout cursor-pointer">SALIR</button>
+                </div>
+            </div>
+        </nav>
+
+        <main class="container mx-auto px-10 py-12 flex-grow">
+            <section id="tab-stats" class="hidden animate-in fade-in duration-500">
+                <h2 class="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] mb-8">Estado de Gestión</h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
+                    <div class="bg-white p-10 rounded-2xl border border-gray-100 shadow-sm border-t-8 border-gray-200">
+                        <p class="text-[9px] font-black text-gray-400 uppercase mb-2">Pendientes</p>
+                        <p id="stat-pending" class="text-5xl font-light text-gray-800 tracking-tighter">0</p>
+                    </div>
+                    <div class="bg-white p-10 rounded-2xl border border-gray-100 shadow-sm border-t-8 border-blue-500">
+                        <p class="text-[9px] font-black text-blue-400 uppercase mb-2">En Proceso</p>
+                        <p id="stat-progress" class="text-5xl font-light text-blue-900 tracking-tighter">0</p>
+                    </div>
+                    <div class="bg-white p-10 rounded-2xl border border-gray-100 shadow-sm border-t-8 border-red-500">
+                        <p class="text-[9px] font-black text-red-400 uppercase mb-2">Detenidos</p>
+                        <p id="stat-stopped" class="text-5xl font-light text-red-900 tracking-tighter">0</p>
+                    </div>
+                    <div class="bg-white p-10 rounded-2xl border border-gray-100 shadow-sm border-t-8 border-green-500">
+                        <p class="text-[9px] font-black text-green-500 uppercase mb-2">Finalizados</p>
+                        <p id="stat-finished" class="text-5xl font-light text-green-900 tracking-tighter">0</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-assign" class="hidden animate-in fade-in duration-500">
+                <div class="max-w-4xl mx-auto bg-white p-12 rounded-3xl border border-gray-100 shadow-xl">
+                    <h2 class="text-xl font-black text-gray-800 mb-10 border-b pb-6 uppercase tracking-tighter">Nueva Asignación de Trámite</h2>
+                    <form id="createProcedureForm" class="space-y-10">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+                            <div class="space-y-3"><label class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Referencia</label><input type="text" name="title" required placeholder="EXP-2026-X"></div>
+                            <div class="space-y-3"><label class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Sector</label>
+                                <select name="sector_id" required>
+                                    <option value="1">Sector A - Recaudación</option><option value="2">Sector B - Fiscalización</option><option value="3">Sector C - Catastro</option><option value="4">Sector D - Legal</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="space-y-3"><label class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Responsable</label><select id="proc_assigned" name="assigned_id"></select></div>
+                        <div class="pt-8 flex justify-end"><button type="submit" class="btn-arba">Confirmar Carga</button></div>
+                    </form>
+                </div>
+            </section>
+
+            <section id="tab-monitor" class="animate-in fade-in duration-500">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                    <div class="lg:col-span-2 bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+                        <table class="min-w-full">
+                            <thead class="bg-gray-50/50"><tr><th class="table-header">Referencia</th><th class="table-header">Estado</th><th class="table-header text-right">Acción</th></tr></thead>
+                            <tbody id="proceduresTableBody" class="divide-y divide-gray-50"></tbody>
+                        </table>
+                    </div>
+                    <div id="commentSection" class="hidden bg-white rounded-3xl border border-gray-100 shadow-2xl border-t-8 border-yellow-500 overflow-hidden">
+                        <div class="bg-yellow-50/50 px-8 py-6 border-b flex justify-between items-center">
+                            <h3 class="text-[10px] font-black text-yellow-700 uppercase tracking-widest">Bitácora: <span id="currentProcTitle" class="text-gray-900 ml-2"></span></h3>
+                            <button onclick="document.getElementById('commentSection').classList.add('hidden')" class="text-gray-400 hover:text-red-500 text-xl font-bold cursor-pointer">×</button>
+                        </div>
+                        <div id="commentsList" class="p-8 space-y-5 h-[450px] overflow-y-auto bg-[#fffdfa]"></div>
+                        <div class="p-8 bg-gray-50/50 space-y-4 border-t">
+                            <textarea id="newCommentText" rows="3" placeholder="Escriba una nota técnica..."></textarea>
+                            <button onclick="sendComment()" class="w-full bg-yellow-600 text-white py-4 rounded-xl font-black text-[10px] uppercase hover:bg-yellow-700 transition-all cursor-pointer">Registrar Nota</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <footer class="py-12 text-center bg-white border-t border-gray-50">
+            <p class="text-[9px] text-gray-300 font-black uppercase tracking-[0.6em]">ARBA | Agencia de Recaudación Pcia. de Buenos Aires | 2026</p>
+        </footer>
+    </div>
+
+    <script>
+        let userData = null, currentProcId = null;
+
+        async function apiFetch(url, options = {}) {
+            const token = localStorage.getItem('access_token');
+            if (token) options.headers = { ...options.headers, 'Authorization': `Bearer ${token}` };
+            const res = await fetch(url, options);
+            if (res.status === 401) logout();
+            return res;
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('section[id^="tab-"]').forEach(s => s.classList.add('hidden'));
+            document.querySelectorAll('#navbarLinks li').forEach(l => l.classList.remove('nav-item-active'));
+            document.getElementById('tab-' + tabName).classList.remove('hidden');
+            document.getElementById('nav-' + tabName).classList.add('nav-item-active');
+            if (tabName === 'stats') loadStats();
+            if (tabName === 'monitor') loadProcedures();
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const res = await fetch('/api/auth/login', { method: 'POST', body: new URLSearchParams(new FormData(e.target)) });
+            if (res.ok) { localStorage.setItem('access_token', (await res.json()).access_token); initApp(); }
+            else { document.getElementById('loginError').classList.remove('hidden'); }
+        });
+
+        async function initApp() {
+            const meRes = await apiFetch('/api/auth/me'); if (!meRes.ok) return logout();
+            userData = await meRes.json();
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('dashboardSection').classList.remove('hidden');
+            document.getElementById('userNameDisplay').innerText = userData.username;
+            const roleNames = ["Funcionario", "Encargado de Sector", "Jefe de Área"];
+            document.getElementById('userRoleDisplay').innerText = roleNames[userData.role];
+            if (userData.role === 2) { document.getElementById('nav-stats').classList.remove('hidden'); document.getElementById('nav-assign').classList.remove('hidden'); switchTab('stats'); }
+            else if (userData.role === 1) { document.getElementById('nav-assign').classList.remove('hidden'); switchTab('assign'); }
+            else { switchTab('monitor'); }
+            if (userData.role >= 1) loadWorkerOptions();
+        }
+
+        async function loadStats() {
+            const res = await apiFetch('/api/procedures/stats');
+            if (res.ok) {
+                const stats = await res.json();
+                document.getElementById('stat-pending').innerText = stats['Pendiente'] || 0;
+                document.getElementById('stat-progress').innerText = stats['En Proceso'] || 0;
+                document.getElementById('stat-stopped').innerText = stats['Detenido'] || 0;
+                document.getElementById('stat-finished').innerText = stats['Finalizado'] || 0;
+            }
+        }
+
+        async function loadWorkerOptions() {
+            const res = await apiFetch('/api/auth/users');
+            if (res.ok) {
+                const select = document.getElementById('proc_assigned');
+                select.innerHTML = '<option value="">-- Pool General --</option>';
+                (await res.json()).filter(u => u.role === 0).forEach(u => select.innerHTML += `<option value="${u.id}">${u.username}</option>`);
+            }
+        }
+
+        async function loadProcedures() {
+            const res = await apiFetch('/api/procedures/');
+            if (res.ok) {
+                const tbody = document.getElementById('proceduresTableBody');
+                tbody.innerHTML = '';
+                (await res.json()).forEach(p => {
+                    const statusDot = { 'Pendiente': 'bg-gray-300', 'En Proceso': 'bg-blue-500', 'Detenido': 'bg-red-500', 'Finalizado': 'bg-green-500' }[p.status];
+                    tbody.innerHTML += `
+                        <tr class="hover-row transition cursor-pointer" onclick="openComments(${p.id}, '${p.title}')">
+                            <td class="table-cell font-black text-gray-800 tracking-tighter text-base">${p.title}</td>
+                            <td class="table-cell">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-2 h-2 rounded-full ${statusDot}"></span>
+                                    <span class="font-black text-[10px] uppercase tracking-widest text-gray-400">${p.status}</span>
+                                </div>
+                            </td>
+                            <td class="table-cell text-right">
+                                <select onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" class="text-[9px] font-black border-none bg-gray-100 rounded-lg p-3 outline-none cursor-pointer uppercase">
+                                    <option value="Pendiente" ${p.status==='Pendiente'?'selected':''}>Pendiente</option>
+                                    <option value="En Proceso" ${p.status==='En Proceso'?'selected':''}>Proceso</option>
+                                    <option value="Detenido" ${p.status==='Detenido'?'selected':''}>Detenido</option>
+                                    <option value="Finalizado" ${p.status==='Finalizado'?'selected':''}>Finalizado</option>
+                                </select>
+                            </td>
+                        </tr>`;
+                });
+            }
+        }
+
+        async function openComments(id, title) {
+            currentProcId = id; document.getElementById('currentProcTitle').innerText = title;
+            document.getElementById('commentSection').classList.remove('hidden');
+            loadComments(id);
+        }
+
+        async function loadComments(id) {
+            const res = await apiFetch('/api/procedures/');
+            if (res.ok) {
+                const proc = (await res.json()).find(p => p.id === id);
+                const list = document.getElementById('commentsList');
+                list.innerHTML = '';
+                proc.comments.forEach(c => {
+                    const isSystem = c.text.includes("[SISTEMA]");
+                    list.innerHTML += `
+                        <div class="${isSystem ? 'bg-blue-50 border-blue-100' : 'bg-white border-gray-100'} p-5 rounded-2xl border shadow-sm text-xs animate-in slide-in-from-right-2 duration-300">
+                            <p class="text-gray-700 leading-relaxed font-medium">${c.text}</p>
+                            <div class="flex justify-between mt-4 text-[8px] text-gray-400 font-black uppercase tracking-[0.2em]">
+                                <span class="${isSystem ? 'text-blue-400' : ''}">${c.username || 'Sistema'}</span>
+                                <span>${new Date(c.created_at).toLocaleString()}</span>
+                            </div>
+                        </div>`;
+                });
+                list.scrollTop = list.scrollHeight;
+            }
+        }
+
+        async function sendComment() {
+            const text = document.getElementById('newCommentText').value; if (!text) return;
+            const res = await apiFetch(`/api/procedures/${currentProcId}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+            if (res.ok) { document.getElementById('newCommentText').value = ''; loadComments(currentProcId); }
+        }
+
+        async function updateStatus(id, status) {
+            await apiFetch(`/api/procedures/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+            if (userData && userData.role === 2) loadStats();
+            loadProcedures();
+        }
+
+        document.getElementById('createProcedureForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const body = { 
+                title: (new FormData(e.target)).get('title'), 
+                sector_id: parseInt((new FormData(e.target)).get('sector_id')), 
+                assigned_id: (new FormData(e.target)).get('assigned_id') ? parseInt((new FormData(e.target)).get('assigned_id')) : null 
+            };
+            const res = await apiFetch('/api/procedures/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (res.ok) { e.target.reset(); switchTab('monitor'); }
+        });
+
+        function logout() { localStorage.clear(); window.location.reload(); }
+        if (localStorage.getItem('access_token')) initApp();
+    </script>
+</body>
+</html>
