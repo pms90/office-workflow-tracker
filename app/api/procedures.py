@@ -174,10 +174,13 @@ def update_procedure_status(
         add_system_comment(db, procedure.id, current_user.id, f"Cambio de estado: {old_status} -> {new_status}")
         procedure.status = new_status
 
-    if status_in.assigned_id and status_in.assigned_id != procedure.assigned_id and current_user.role >= Role.MANAGER:
-        assigned_user = db.query(User).filter(User.id == status_in.assigned_id).first()
-        if assigned_user:
-            add_system_comment(db, procedure.id, current_user.id, f"Re-asignado a: {assigned_user.username} por {current_user.username}")
+    if 'assigned_id' in status_in.model_fields_set and status_in.assigned_id != procedure.assigned_id and current_user.role >= Role.MANAGER:
+        if status_in.assigned_id:
+            assigned_user = db.query(User).filter(User.id == status_in.assigned_id).first()
+            if assigned_user:
+                add_system_comment(db, procedure.id, current_user.id, f"Re-asignado a: {assigned_user.username} por {current_user.username}")
+        else:
+            add_system_comment(db, procedure.id, current_user.id, f"Desasignado (Pool General) por {current_user.username}")
         procedure.assigned_id = status_in.assigned_id
 
     if status_in.title: procedure.title = status_in.title

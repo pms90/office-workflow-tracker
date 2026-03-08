@@ -128,8 +128,8 @@ input, select, textarea {
 }
 
 input:focus, select:focus, textarea:focus {
-    border-color: #60a5fa;
-    box-shadow: 0 0 0 4px #eff6ff;
+    border-color: #d2d2d2;
+    box-shadow: 0 0 0 4px #f6f6f6;
 }
 
 /* Buttons */
@@ -538,6 +538,81 @@ thead {
     border: none;
     color: #777777;
     cursor: pointer;
+}
+
+.btn-assign {
+    background: none;
+    border: none;
+    color: #777777;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+}
+
+.btn-assign:hover {
+    color: var(--primary-color);
+}
+
+/* Modal */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+}
+
+.modal-card {
+    background: white;
+    border-radius: 1rem;
+    padding: 1.75rem 2rem;
+    min-width: 320px;
+    max-width: 420px;
+    width: 90%;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+
+.modal-title {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--text-color);
+}
+
+.modal-subtitle {
+    font-size: 0.82rem;
+    color: #94a3b8;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+}
+
+.btn-modal-cancel {
+    padding: 0.45rem 1rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #64748b;
+    background: #f1f5f9;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.btn-modal-cancel:hover {
+    background: #e2e8f0;
 }
 
 .btn-close-transparent {
