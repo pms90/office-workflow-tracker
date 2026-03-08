@@ -453,18 +453,21 @@ main {
     display: grid;
     grid-template-columns: 1fr;
     gap: 0rem;
-    min-height: 86vh;
+    flex: 1;
+    overflow: hidden;
+    min-height: 0;
 }
 
 @media (min-width: 1024px) {
     .monitor-grid {
-        grid-template-columns: 66vw 34vw; /* Using 34 to fill 100vw approximately, or 33 if preferred */
+        grid-template-columns: 66vw 34vw;
         width: 100vw;
         position: relative;
         left: 50%;
         right: 50%;
         margin-left: -50vw;
         margin-right: -50vw;
+        height: 100%;
     }
 }
 
@@ -475,6 +478,9 @@ main {
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
     overflow: hidden;
     width: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
 }
 
 @media (min-width: 1024px) {
@@ -485,6 +491,9 @@ main {
 
 .overflow-x-auto {
     overflow-x: auto;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
 }
 
 table {
@@ -652,12 +661,13 @@ thead {
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    min-height: 86vh;
+    min-height: 0;
+    height: 100%;
 }
 
 @media (min-width: 1024px) {
     #commentSection {
-        /* height: calc(100vh - 4rem - 6rem); Adjusting to fit screen minus nav and padding */
+        height: 100%;
     }
 }
 
@@ -683,7 +693,8 @@ thead {
     gap: 1rem;
     display: flex;
     flex-direction: column;
-    height: 450px;
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
 }
 
