@@ -148,6 +148,7 @@
                                         <th id="col-status" class="table-header text-center">Estado</th>
                                         <th id="col-assigned-header" class="table-header hidden">Asignado</th>
                                         <th id="col-started" class="table-header text-center">Iniciado</th>
+                                        <th id="col-days" class="table-header text-center">Días</th>
                                         <th id="col-actions" class="table-header text-center">Acción</th>
                                     </tr>
                                 </thead>
@@ -174,7 +175,7 @@
     </div>
 
     <script>
-        let userData = null, currentProcId = null, allProcedures = [], workersList = [], assigningProcId = null;
+        let userData = null, currentProcId = null, allProcedures = [], workersList = [], assigningProcId = null, assignSelectedId = null;
 
         async function apiFetch(url, options = {}) {
             const token = localStorage.getItem('access_token');
@@ -242,10 +243,10 @@
         async function loadWorkerOptions() {
             const res = await apiFetch('/api/auth/users');
             if (res.ok) {
-                workersList = (await res.json()).filter(u => u.role === 0);
+                workersList = await res.json();
                 const select = document.getElementById('proc_assigned');
                 select.innerHTML = '<option value="">-- Pool General --</option>';
-                workersList.forEach(u => select.innerHTML += `<option value="${u.id}">${u.username}</option>`);
+                workersList.filter(u => u.role === 0).forEach(u => select.innerHTML += `<option value="${u.id}">${u.username}</option>`);
             }
         }
 
@@ -326,6 +327,7 @@
                         </td>
                         ${assignedCol}
                         <td class="table-cell text-center table-cell-date">${new Date(p.created_at).toLocaleDateString()}</td>
+                        <td class="table-cell text-center">${Math.ceil((Date.now() - new Date(p.created_at)) / 86400000)}</td>
                         <td class="table-cell text-center">
                             <div style="display:flex; gap:4px; justify-content:center; align-items:center;">
                                 ${assignBtn}
@@ -397,16 +399,36 @@
 
         function openAssignModal(procId, currentAssignedId, currentAssignedName) {
             assigningProcId = procId;
+            assignSelectedId = currentAssignedId || null;
             const subtitle = currentAssignedId
                 ? `Actualmente asignado a: ${currentAssignedName}`
                 : 'Sin asignar actualmente.';
             document.getElementById('assignModalSubtitle').innerText = subtitle;
-            const select = document.getElementById('assignModalSelect');
-            select.innerHTML = '<option value="">-- Sin asignar (Pool General) --</option>';
-            workersList.forEach(u => {
-                select.innerHTML += `<option value="${u.id}" ${u.id === currentAssignedId ? 'selected' : ''}>${u.username}</option>`;
-            });
+            document.getElementById('assignSearchInput').value = '';
+            renderAssignUserList('', assignSelectedId);
             document.getElementById('assignModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('assignSearchInput').focus(), 50);
+        }
+
+        function filterAssignList(query) {
+            renderAssignUserList(query.trim().toLowerCase(), assignSelectedId);
+        }
+
+        function renderAssignUserList(query, selectedId) {
+            const list = document.getElementById('assignUserList');
+            const filtered = workersList.filter(u => !query || u.username.toLowerCase().includes(query));
+            const unselCls = selectedId === null ? 'assign-user-item selected' : 'assign-user-item';
+            list.innerHTML = `<div class="${unselCls}" data-id="" onclick="selectAssignUser(this)">(Sin asignar)</div>`;
+            filtered.forEach(u => {
+                const cls = u.id === selectedId ? 'assign-user-item selected' : 'assign-user-item';
+                list.innerHTML += `<div class="${cls}" data-id="${u.id}" onclick="selectAssignUser(this)">${u.username}</div>`;
+            });
+        }
+
+        function selectAssignUser(el) {
+            document.querySelectorAll('#assignUserList .assign-user-item').forEach(i => i.classList.remove('selected'));
+            el.classList.add('selected');
+            assignSelectedId = el.dataset.id ? parseInt(el.dataset.id) : null;
         }
 
         function closeAssignModal() {
@@ -415,12 +437,10 @@
         }
 
         async function confirmAssign() {
-            const selectEl = document.getElementById('assignModalSelect');
-            const assignedId = selectEl.value ? parseInt(selectEl.value) : null;
             await apiFetch(`/api/procedures/${assigningProcId}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ assigned_id: assignedId })
+                body: JSON.stringify({ assigned_id: assignSelectedId })
             });
             closeAssignModal();
             loadProcedures();
@@ -446,7 +466,8 @@
                 <button onclick="closeAssignModal()" class="btn-close-transparent">×</button>
             </div>
             <p id="assignModalSubtitle" class="modal-subtitle"></p>
-            <select id="assignModalSelect" class="filter-input w-full" style="width:100%; margin-top:0.75rem;"></select>
+            <input type="text" id="assignSearchInput" class="filter-input" placeholder="Buscar usuario..." oninput="filterAssignList(this.value)" style="width:100%; margin-top:0.75rem; box-sizing:border-box;">
+            <div id="assignUserList" class="assign-user-list"></div>
             <div class="modal-actions">
                 <button onclick="closeAssignModal()" class="btn-modal-cancel">Cancelar</button>
                 <button onclick="confirmAssign()" class="btn-arba">Confirmar</button>

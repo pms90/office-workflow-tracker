@@ -637,6 +637,37 @@ thead {
     color: #ef4444;
 }
 
+.assign-user-list {
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    margin-top: 6px;
+}
+
+.assign-user-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 0.875rem;
+    color: var(--text-color);
+    border-bottom: 1px solid #f0f0f0;
+    transition: background 0.12s;
+}
+
+.assign-user-item:last-child {
+    border-bottom: none;
+}
+
+.assign-user-item:hover {
+    background: #f1f5f9;
+}
+
+.assign-user-item.selected {
+    background: #eff6ff;
+    color: #2563eb;
+    font-weight: 600;
+}
+
 .hover-row {
     cursor: pointer;
     transition: background-color 0.3s;
