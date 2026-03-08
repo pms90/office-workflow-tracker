@@ -7,8 +7,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body { font-family: 'Segoe UI', sans-serif; background-color: #f8fafc; }
-        .blue-arba { color: #004a80; }
-        .bg-blue-arba { background-color: #004a80; }
+        .blue-arba { color: #848484; }
+        .bg-blue-arba { background-color: #464646; }
         .nav-item { @apply px-6 py-2 text-[11px] font-bold text-gray-500 uppercase tracking-[0.15em] transition-all duration-300 rounded-lg cursor-pointer !important; }
         .nav-item:hover { @apply bg-blue-50 text-blue-800; }
         .nav-item-active { @apply bg-blue-100 text-blue-900 shadow-sm; }
@@ -46,7 +46,7 @@
     <div id="authSection" class="flex items-center justify-center min-h-screen p-6 bg-slate-50">
         <div class="bg-white p-12 w-full max-w-md rounded-3xl shadow-2xl border border-gray-100">
             <div class="text-center mb-12">
-                <h1 class="text-5xl font-black italic blue-arba tracking-tighter select-none">ARBA</h1>
+                <h1 class="text-5xl font-black blue-arba tracking-tighter select-none">ARBA</h1>
                 <p class="text-[9px] font-black text-gray-300 uppercase tracking-[0.5em] mt-4">Portal de Gestión Interna</p>
             </div>
             <form id="loginForm" class="space-y-6">
@@ -61,7 +61,7 @@
         <nav class="bg-white border-b border-gray-100 sticky top-0 z-50">
             <div class="container mx-auto px-10 h-24 flex items-center justify-between">
                 <div class="flex items-center gap-20">
-                    <div class="flex flex-col cursor-default"><span class="text-3xl font-black italic blue-arba tracking-tighter">ARBA</span><span class="text-[7px] font-black text-gray-300 uppercase tracking-[0.6em] -mt-1">Pcia. Buenos Aires</span></div>
+                    <div class="flex flex-col cursor-default"><span class="text-3xl font-black blue-arba tracking-tighter">RC</span><span class="text-[7px] font-black text-gray-300 uppercase tracking-[0.6em] -mt-1"></span></div>
                     <ul class="flex items-center gap-10" id="navbarLinks">
                         <li id="nav-stats" onclick="switchTab('stats')" class="nav-item hidden">Estadísticas</li>
                         <li id="nav-assign" onclick="switchTab('assign')" class="nav-item hidden">Asignaciones</li>
