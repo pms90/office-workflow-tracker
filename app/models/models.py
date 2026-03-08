@@ -90,7 +90,7 @@ class Comment(Base):
 
 
 class ProcedureView(Base):
-    """Rastrea la última vez que un usuario vio la bitácora de un trámite."""
+    """Rastrea la última vez que un usuario vio la Seguimientode un trámite."""
     __tablename__ = "procedure_views"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
