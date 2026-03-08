@@ -1,11 +1,11 @@
 /* Global Styles */
 :root {
-    --bg-color: #f8fafc;
+    --bg-color: #f7f7f7;
     --text-color: #334155;
-    --primary-color: #004a80;
-    --primary-hover: #003a66;
+    --primary-color: #7b7b7b;
+    --primary-hover: #5a5a5a;
     --secondary-color: #848484;
-    --border-color: #e2e8f0;
+    --border-color: #f1f1f1;
     --error-color: #ef4444;
     --success-color: #10b981;
     --progress-color: #3b82f6;
@@ -355,6 +355,97 @@ main {
     .grid-2 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
+
+/* Filter Bar */
+.filter-bar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding: 0.5rem 1.25rem;
+    background: white;
+    border-bottom: 1px solid var(--border-color);
+    border-top: 1px solid var(--border-color);
+}
+
+.filter-input {
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    font-size: 0.82rem;
+    color: var(--text-color);
+    background: #f8fafc;
+    transition: border-color 0.2s, background 0.2s;
+    outline: none;
+    height: 30px;
+}
+
+.filter-input:focus {
+    border-color: var(--primary-color);
+    background: white;
+}
+
+.filter-input-id {
+    width: 24ch;
+    min-width: 20ch;
+    /* max-width: 7ch; */
+}
+
+.filter-input-assigned {
+    width: 24ch;
+}
+
+.filter-status-group {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+}
+
+.filter-status-btn {
+    padding: 0.2rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: #f8fafc;
+    color: #888888;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    white-space: nowrap;
+    height: 30px;
+}
+
+.filter-status-btn:hover {
+    background: #e2e8f0;
+    color: var(--text-color);
+}
+
+.filter-status-btn.active {
+    background: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+.btn-clear-filter {
+    padding: 0.2rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #94a3b8;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    white-space: nowrap;
+    height: 30px;
+    /* margin-left: auto; */
+}
+
+.btn-clear-filter:hover {
+    background: #f1f5f9;
+    color: var(--text-color);
 }
 
 /* Monitor Table */

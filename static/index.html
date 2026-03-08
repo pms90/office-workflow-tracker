@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SEG - Gestión de Procesos</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/style.css?v=3">
 </head>
 <body id="appBody">
 
@@ -121,6 +121,22 @@
 
             <!-- Tab: Monitor (Table View) -->
             <section id="tab-monitor" class="animate-in fade-in">
+
+                <!-- Barra de Filtros -->
+                <div id="filterBar" class="filter-bar">
+                    <input type="text" id="filterId" placeholder="Buscar ref..." class="filter-input filter-input-id" oninput="applyFilters(this.value)">
+                    <div class="filter-status-group">
+                        <button class="filter-status-btn" data-status="Pendiente" onclick="toggleStatusFilter('Pendiente')">Pendiente</button>
+                        <button class="filter-status-btn" data-status="En Proceso" onclick="toggleStatusFilter('En Proceso')">En Proceso</button>
+                        <button class="filter-status-btn" data-status="Detenido" onclick="toggleStatusFilter('Detenido')">Detenido</button>
+                        <button class="filter-status-btn" data-status="Finalizado" onclick="toggleStatusFilter('Finalizado')">Finalizado</button>
+                    </div>
+                    <div id="filterAssignedWrapper" class="hidden">
+                        <input type="text" id="filterAssigned" placeholder="Buscar asignado..." class="filter-input filter-input-assigned" oninput="applyFilters()">
+                    </div>
+                    <button onclick="clearFilters()" class="btn-clear-filter">Limpiar</button>
+                </div>
+
                 <div id="monitorGrid" class="monitor-grid">
                     <div id="tableContainer" class="table-wrapper">
                         <div id="tableScroll" class="overflow-x-auto">
@@ -158,7 +174,7 @@
     </div>
 
     <script>
-        let userData = null, currentProcId = null;
+        let userData = null, currentProcId = null, allProcedures = [];
 
         async function apiFetch(url, options = {}) {
             const token = localStorage.getItem('access_token');
@@ -192,7 +208,10 @@
             const roleNames = ["Funcionario", "Encargado", "Jefe"][userData.role];
             document.getElementById('userRoleDisplay').innerText = roleNames;
             
-            if (userData.role >= 1) document.getElementById('col-assigned-header').classList.remove('hidden');
+            if (userData.role >= 1) {
+                document.getElementById('col-assigned-header').classList.remove('hidden');
+                document.getElementById('filterAssignedWrapper').classList.remove('hidden');
+            }
             
             if (userData.role === 2) { 
                 document.getElementById('nav-stats').classList.remove('hidden'); 
@@ -232,43 +251,84 @@
         async function loadProcedures() {
             const res = await apiFetch('/api/procedures/');
             if (res.ok) {
-                const tbody = document.getElementById('proceduresTableBody');
-                tbody.innerHTML = '';
-                (await res.json()).forEach(p => {
-                    const statusClass = { 'Pendiente': 'status-pendiente', 'En Proceso': 'status-proceso', 'Detenido': 'status-detenido', 'Finalizado': 'status-finalizado' }[p.status];
-                    const priorityClass = p.priority === 'ALTA' ? 'ALTA' : 'NORMAL';
-                    const assignedCol = userData.role >= 1 ? `<td class="table-cell table-cell">${p.assigned_username || '---'}</td>` : '';
-                    const deleteBtn = userData.role >= 1 ? `<button onclick="event.stopPropagation(); deleteProcedure(${p.id})" class="btn-delete" title="Eliminar Trámite"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0-1-1-2-2-2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></button>` : '';
-                    
-                    const badge = p.unread_count > 0 ? `<span class="notification-badge">${p.unread_count}</span>` : '';
-                    
-                    tbody.innerHTML += `
-                        <tr class="hover-row" onclick="openComments(${p.id}, '${p.title}')">
-                            <td class="table-cell table-cell-title">
-                                ${p.title} ${badge}
-                            </td>
-                            <td class="table-cell text-center">
-                                <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${userData.role !== 2 ? 'disabled' : ''} class="priority-select ${priorityClass}">
-                                    <option value="NORMAL" ${p.priority==='NORMAL'?'selected':''}>Normal</option>
-                                    <option value="ALTA" ${p.priority==='ALTA'?'selected':''}>ALTA</option>
-                                </select>
-                            </td>
-                            <td class="table-cell text-center">
-                                <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" class="status-select ${statusClass}">
-                                    <option value="Pendiente" ${p.status==='Pendiente'?'selected':''}>Pendiente</option>
-                                    <option value="En Proceso" ${p.status==='En Proceso'?'selected':''}>Proceso</option>
-                                    <option value="Detenido" ${p.status==='Detenido'?'selected':''}>Detenido</option>
-                                    <option value="Finalizado" ${p.status==='Finalizado'?'selected':''}>Finalizado</option>
-                                </select>
-                            </td>
-                            ${assignedCol}
-                            <td class="table-cell text-center table-cell-date">${new Date(p.created_at).toLocaleDateString()}</td>
-                            <td class="table-cell text-center">
-                                ${deleteBtn}
-                            </td>
-                        </tr>`;
-                });
+                allProcedures = await res.json();
+                applyFilters();
             }
+        }
+
+        const activeStatuses = new Set();
+
+        function toggleStatusFilter(status) {
+            if (activeStatuses.has(status)) {
+                activeStatuses.delete(status);
+            } else {
+                activeStatuses.add(status);
+            }
+            document.querySelectorAll('.filter-status-btn').forEach(btn => {
+                btn.classList.toggle('active', activeStatuses.has(btn.dataset.status));
+            });
+            applyFilters();
+        }
+
+        function applyFilters(refInput) {
+            const refVal = (refInput !== undefined ? String(refInput) : document.getElementById('filterId').value).trim().toLowerCase();
+            const assignedVal = document.getElementById('filterAssigned') ? document.getElementById('filterAssigned').value.trim().toLowerCase() : '';
+
+            const filtered = allProcedures.filter(p => {
+                if (refVal && !p.title.toLowerCase().includes(refVal)) return false;
+                if (activeStatuses.size > 0 && !activeStatuses.has(p.status)) return false;
+                if (assignedVal && !(p.assigned_username || '').toLowerCase().includes(assignedVal)) return false;
+                return true;
+            });
+
+            renderProcedures(filtered);
+        }
+
+        function clearFilters() {
+            document.getElementById('filterId').value = '';
+            activeStatuses.clear();
+            document.querySelectorAll('.filter-status-btn').forEach(btn => btn.classList.remove('active'));
+            if (document.getElementById('filterAssigned')) document.getElementById('filterAssigned').value = '';
+            renderProcedures(allProcedures);
+        }
+
+        function renderProcedures(procedures) {
+            const tbody = document.getElementById('proceduresTableBody');
+            tbody.innerHTML = '';
+            procedures.forEach(p => {
+                const statusClass = { 'Pendiente': 'status-pendiente', 'En Proceso': 'status-proceso', 'Detenido': 'status-detenido', 'Finalizado': 'status-finalizado' }[p.status];
+                const priorityClass = p.priority === 'ALTA' ? 'ALTA' : 'NORMAL';
+                const assignedCol = userData.role >= 1 ? `<td class="table-cell table-cell">${p.assigned_username || '---'}</td>` : '';
+                const deleteBtn = userData.role >= 1 ? `<button onclick="event.stopPropagation(); deleteProcedure(${p.id})" class="btn-delete" title="Eliminar Trámite"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0-1-1-2-2-2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></button>` : '';
+
+                const badge = p.unread_count > 0 ? `<span class="notification-badge">${p.unread_count}</span>` : '';
+
+                tbody.innerHTML += `
+                    <tr class="hover-row" onclick="openComments(${p.id}, '${p.title}')">
+                        <td class="table-cell table-cell-title">
+                            ${p.title} ${badge}
+                        </td>
+                        <td class="table-cell text-center">
+                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${userData.role !== 2 ? 'disabled' : ''} class="priority-select ${priorityClass}">
+                                <option value="NORMAL" ${p.priority==='NORMAL'?'selected':''}>Normal</option>
+                                <option value="ALTA" ${p.priority==='ALTA'?'selected':''}>ALTA</option>
+                            </select>
+                        </td>
+                        <td class="table-cell text-center">
+                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" class="status-select ${statusClass}">
+                                <option value="Pendiente" ${p.status==='Pendiente'?'selected':''}>Pendiente</option>
+                                <option value="En Proceso" ${p.status==='En Proceso'?'selected':''}>Proceso</option>
+                                <option value="Detenido" ${p.status==='Detenido'?'selected':''}>Detenido</option>
+                                <option value="Finalizado" ${p.status==='Finalizado'?'selected':''}>Finalizado</option>
+                            </select>
+                        </td>
+                        ${assignedCol}
+                        <td class="table-cell text-center table-cell-date">${new Date(p.created_at).toLocaleDateString()}</td>
+                        <td class="table-cell text-center">
+                            ${deleteBtn}
+                        </td>
+                    </tr>`;
+            });
         }
 
         async function deleteProcedure(id) {
