@@ -16,7 +16,7 @@ def add_system_comment(db: Session, procedure_id: int, user_id: int, text: str):
     db_comment = Comment(
         procedure_id=procedure_id,
         user_id=user_id,
-        text=f"[SISTEMA] {text}"
+        text=f"{text.replace('ProcedureStatus.PENDING', 'PENDIENTE').replace('ProcedureStatus.IN_PROGRESS', 'EN PROGRESO').replace('ProcedureStatus.COMPLETED', 'COMPLETADO').replace('ProcedurePriority.ALTA', 'ALTA').replace('ProcedurePriority.NORMAL', 'NORMAL').replace('ProcedurePriority.BAJA', 'BAJA').replace('ProcedureStatus.STOPPED', 'DETENIDO').replace('ProcedureStatus.FINISHED', 'FINALIZADO')}",
     )
     db.add(db_comment)
 

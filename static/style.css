@@ -64,7 +64,7 @@ body {
 
 /* Auth Section */
 #authSection {
-    background-color: #f1f5f9;
+    background-color: #f1f1f1;
     min-height: 100vh;
 }
 
@@ -75,7 +75,7 @@ body {
     max-width: 400px;
     border-radius: 1.5rem;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
-    border: 1px solid #f1f5f9;
+    border: 1px solid #f1f1f1;
 }
 
 .auth-header {
@@ -176,7 +176,7 @@ input:focus, select:focus, textarea:focus {
 /* Navigation */
 #mainNav {
     background-color: white;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid #f1f1f1;
     position: sticky;
     top: 0;
     z-index: 50;
@@ -250,7 +250,7 @@ input:focus, select:focus, textarea:focus {
 
 .user-details {
     text-align: right;
-    border-right: 1px solid #f1f5f9;
+    border-right: 1px solid #f1f1f1;
 }
 
 #userRoleDisplay {
@@ -339,7 +339,7 @@ main {
     font-weight: 900;
     color: #1f2937;
     margin-bottom: 2rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid #f1f1f1;
     padding-bottom: 1rem;
     text-transform: uppercase;
     letter-spacing: -0.025em;
@@ -444,7 +444,7 @@ main {
 }
 
 .btn-clear-filter:hover {
-    background: #f1f5f9;
+    background: #f1f1f1;
     color: var(--text-color);
 }
 
@@ -474,7 +474,7 @@ main {
 .table-wrapper {
     background: white;
     border-radius: 0;
-    border: 1px solid #f1f5f9;
+    border: 1px solid #f1f1f1;
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
     overflow: hidden;
     width: 100%;
@@ -512,7 +512,7 @@ thead {
     text-transform: uppercase;
     letter-spacing: 0.1em;
     padding: 1rem 1.5rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid #f1f1f1;
     text-align: left;
 }
 
@@ -521,7 +521,7 @@ thead {
 .table-cell {
     padding: 5px 43px;
     border-bottom: 1px solid #e9e9e9;
-    border-left: 1px solid #f1f5f9;
+    border-left: 1px solid #f1f1f1;
 }
 
 .table-cell-bold {
@@ -614,7 +614,7 @@ thead {
     font-size: 0.85rem;
     font-weight: 600;
     color: #64748b;
-    background: #f1f5f9;
+    background: #f1f1f1;
     border: 1px solid var(--border-color);
     border-radius: 6px;
     cursor: pointer;
@@ -655,7 +655,7 @@ thead {
 #commentSection {
     background: white;
     border-radius: 0;
-    border: 1px solid #f1f5f9;
+    border: 1px solid #f1f1f1;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
     border-top: 8px solid #f9fafb;
     overflow: hidden;
@@ -674,7 +674,7 @@ thead {
 .comment-header {
     background-color: rgba(249, 250, 251, 0.5);
     padding: 1.5rem 2rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid #f1f1f1;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -703,7 +703,7 @@ thead {
     border-radius: 0.75rem;
     border: 1px solid;
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-    font-size: 0.75rem;
+    font-size: 12px;
 }
 
 .comment-system {
@@ -712,8 +712,8 @@ thead {
 }
 
 .comment-user {
-    background-color: rgb(243, 243, 243);
-    border-color: #f1f5f9;
+    background-color: rgb(224 238 255);
+    border-color: #f9f9f9;
 }
 
 .comment-text {
@@ -726,21 +726,21 @@ thead {
     display: flex;
     justify-content: space-between;
     margin-top: 0.75rem;
-    font-size: 8px;
-    font-weight: 900;
+    font-size: 9px;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    color: #94a3b8;
+    color: #7f7f7f;
 }
 
 .comment-footer .system-user {
-    color: #60a5fa;
+    color: #1d69c7;
 }
 
 .comment-input-area {
     padding: 1.5rem;
     background-color: rgba(249, 250, 251, 0.5);
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid #f1f1f1;
     gap: 0.75rem;
     display: flex;
     flex-direction: column;
@@ -748,12 +748,12 @@ thead {
 
 .btn-register-comment {
     width: 100%;
-    background-color: #4b5563;
+    background-color: #5e5e5e;
     color: white;
     padding: 0.75rem;
     border-radius: 0.5rem;
     font-weight: 900;
-    font-size: 10px;
+    font-size: 11px;
     text-transform: uppercase;
     border: none;
     cursor: pointer;
@@ -797,10 +797,10 @@ thead {
 .priority-select.ALTA { color: #952a2a; font-weight: 900; }
 .priority-select.NORMAL { color: #b9b9b9; font-weight: 700; }
 
-.status-pendiente { color: #7271ae; }
+.status-pendiente { color: #6d6d6d; }
 .status-proceso { color: #28892d; }
 .status-detenido { color: #997927; }
-.status-finalizado { color: #7e7e7e; }
+.status-finalizado { color: #090909; }
 
 /* Animations */
 .animate-in {
