@@ -119,9 +119,10 @@
                                     <tr>
                                         <th class="table-header text-left">Ref</th>
                                         <th class="table-header text-center">Prioridad</th>
-                                        <th class="table-header text-center">Estado / Acción</th>
+                                        <th class="table-header text-center">Estado</th>
                                         <th id="col-assigned-header" class="table-header text-left hidden">Asignado</th>
                                         <th class="table-header text-center">Iniciado</th>
+                                        <th class="table-header text-center">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody id="proceduresTableBody" class="divide-y divide-gray-50"></tbody>
@@ -213,7 +214,7 @@
                     const statusColor = { 'Pendiente': 'text-gray-500', 'En Proceso': 'text-blue-500', 'Detenido': 'text-red-500', 'Finalizado': 'text-green-500' }[p.status];
                     const priorityClass = p.priority === 'ALTA' ? 'text-red-600 font-black' : 'text-gray-400 font-bold';
                     const assignedCol = userData.role >= 1 ? `<td class="table-cell font-bold text-gray-800">${p.assigned_username || '---'}</td>` : '';
-                    const deleteBtn = userData.role >= 1 ? `<button onclick="event.stopPropagation(); deleteProcedure(${p.id})" class="ml-3 text-red-400 hover:text-red-600 transition-colors" title="Eliminar Trámite"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></button>` : '';
+                    const deleteBtn = userData.role >= 1 ? `<button onclick="event.stopPropagation(); deleteProcedure(${p.id})" class="text-red-400 hover:text-red-600 transition-colors" title="Eliminar Trámite"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></button>` : '';
                     
                     // Badge de notificaciones integrado al texto
                     const badge = p.unread_count > 0 ? `<span class="notification-badge">${p.unread_count}</span>` : '';
@@ -230,18 +231,18 @@
                                 </select>
                             </td>
                             <td class="table-cell text-center">
-                                <div class="flex items-center justify-center gap-2">
-                                    <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" class="text-[9px] font-black border-none bg-transparent rounded p-1 uppercase outline-none cursor-pointer ${statusColor}">
-                                        <option value="Pendiente" ${p.status==='Pendiente'?'selected':''}>Pendiente</option>
-                                        <option value="En Proceso" ${p.status==='En Proceso'?'selected':''}>Proceso</option>
-                                        <option value="Detenido" ${p.status==='Detenido'?'selected':''}>Detenido</option>
-                                        <option value="Finalizado" ${p.status==='Finalizado'?'selected':''}>Finalizado</option>
-                                    </select>
-                                    ${deleteBtn}
-                                </div>
+                                <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" class="text-[9px] font-black border-none bg-transparent rounded p-1 uppercase outline-none cursor-pointer ${statusColor}">
+                                    <option value="Pendiente" ${p.status==='Pendiente'?'selected':''}>Pendiente</option>
+                                    <option value="En Proceso" ${p.status==='En Proceso'?'selected':''}>Proceso</option>
+                                    <option value="Detenido" ${p.status==='Detenido'?'selected':''}>Detenido</option>
+                                    <option value="Finalizado" ${p.status==='Finalizado'?'selected':''}>Finalizado</option>
+                                </select>
                             </td>
                             ${assignedCol}
                             <td class="table-cell text-center text-[10px] text-gray-400">${new Date(p.created_at).toLocaleDateString()}</td>
+                            <td class="table-cell text-center">
+                                ${deleteBtn}
+                            </td>
                         </tr>`;
                 });
             }
