@@ -64,8 +64,9 @@ class Procedure(Base):
     creator: Mapped["User"] = relationship("User", foreign_keys=[creator_id], back_populates="created_procedures")
     assigned: Mapped[Optional["User"]] = relationship("User", foreign_keys=[assigned_id], back_populates="assigned_procedures")
     sector: Mapped["Sector"] = relationship(back_populates="procedures")
-    comments: Mapped[List["Comment"]] = relationship(back_populates="procedure", order_by="Comment.created_at")
-    logs: Mapped[List["ProcedureLog"]] = relationship(back_populates="procedure")
+    comments: Mapped[List["Comment"]] = relationship(back_populates="procedure", order_by="Comment.created_at", cascade="all, delete-orphan")
+    logs: Mapped[List["ProcedureLog"]] = relationship(back_populates="procedure", cascade="all, delete-orphan")
+    views: Mapped[List["ProcedureView"]] = relationship(back_populates="procedure", cascade="all, delete-orphan")
 
 
 class ProcedureLog(Base):
@@ -96,4 +97,5 @@ class ProcedureView(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     procedure_id: Mapped[int] = mapped_column(ForeignKey("procedures.id"))
     last_viewed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    procedure: Mapped["Procedure"] = relationship(back_populates="views")
     __table_args__ = (UniqueConstraint('user_id', 'procedure_id', name='_user_procedure_uc'),)

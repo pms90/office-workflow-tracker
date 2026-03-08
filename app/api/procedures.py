@@ -210,3 +210,18 @@ def create_comment(
     db.refresh(db_comment)
     db_comment.username = current_user.username
     return db_comment
+
+
+@router.delete("/{procedure_id}")
+def delete_procedure(
+    procedure_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(check_role([Role.MANAGER, Role.BOSS]))
+):
+    procedure = db.query(Procedure).filter(Procedure.id == procedure_id).first()
+    if not procedure:
+        raise HTTPException(status_code=404, detail="Trámite no encontrado")
+    
+    db.delete(procedure)
+    db.commit()
+    return {"status": "deleted"}

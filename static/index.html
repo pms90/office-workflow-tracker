@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ARBA - Gestión de Trámites Pro</title>
+    <title>SEG</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body { font-family: 'Segoe UI', sans-serif; background-color: #f8fafc; }
@@ -46,8 +46,8 @@
     <div id="authSection" class="flex items-center justify-center min-h-screen p-6 bg-slate-50">
         <div class="bg-white p-12 w-full max-w-md rounded-3xl shadow-2xl border border-gray-100">
             <div class="text-center mb-12">
-                <h1 class="text-5xl font-black blue-arba tracking-tighter select-none">ARBA</h1>
-                <p class="text-[9px] font-black text-gray-300 uppercase tracking-[0.5em] mt-4">Portal de Gestión Interna</p>
+                <h1 class="text-5xl font-black blue-arba tracking-tighter select-none">SEG</h1>
+                <p class="text-[9px] font-black text-gray-300 uppercase tracking-[0.5em] mt-4">Gestion de procesos</p>
             </div>
             <form id="loginForm" class="space-y-6">
                 <div class="space-y-2"><label class="text-[9px] font-black text-gray-400 uppercase tracking-widest ml-1">Usuario</label><input type="text" name="username" required></div>
@@ -63,9 +63,9 @@
                 <div class="flex items-center gap-20">
                     <div class="flex flex-col cursor-default"><span class="text-3xl font-black blue-arba tracking-tighter">SEG</span><span class="text-[7px] font-black text-gray-300 uppercase tracking-[0.6em] -mt-1"></span></div>
                     <ul class="flex items-center gap-10" id="navbarLinks">
-                        <li id="nav-stats" onclick="switchTab('stats')" class="nav-item hidden">Estadísticas</li>
-                        <li id="nav-assign" onclick="switchTab('assign')" class="nav-item hidden">Asignaciones</li>
-                        <li id="nav-monitor" onclick="switchTab('monitor')" class="nav-item">Monitor</li>
+                        <li id="nav-monitor" onclick="switchTab('monitor')" class="nav-item">Tramites</li>
+                        <li id="nav-assign" onclick="switchTab('assign')" class="nav-item hidden">Nuevo</li>
+                        <li id="nav-stats" onclick="switchTab('stats')" class="nav-item hidden">Tablero</li>
                     </ul>
                 </div>
                 <div class="flex items-center gap-10">
@@ -136,7 +136,7 @@
                         </div>
                         <div id="commentsList" class="p-8 space-y-4 h-[450px] overflow-y-auto"></div>
                         <div class="p-6 bg-gray-50/50 border-t space-y-3">
-                            <textarea id="newCommentText" rows="2" placeholder="Nota técnica..."></textarea>
+                            <textarea id="newCommentText" rows="2" placeholder=" Nota..." style="width: 100%;"></textarea>
                             <button onclick="sendComment()" class="w-full bg-gray-600 text-white py-3 rounded-lg font-black text-[10px] uppercase hover:bg-gray-700">Registrar Nota</button>
                         </div>
                     </div>
@@ -179,7 +179,7 @@
             document.getElementById('userNameDisplay').innerText = userData.username;
             const roleNames = ["Funcionario", "Encargado", "Jefe"][userData.role];
             if (userData.role >= 1) document.getElementById('col-assigned-header').classList.remove('hidden');
-            if (userData.role === 2) { document.getElementById('nav-stats').classList.remove('hidden'); document.getElementById('nav-assign').classList.remove('hidden'); switchTab('stats'); }
+            if (userData.role === 2) { document.getElementById('nav-stats').classList.remove('hidden'); document.getElementById('nav-assign').classList.remove('hidden'); switchTab('monitor'); }
             else if (userData.role === 1) { document.getElementById('nav-assign').classList.remove('hidden'); switchTab('assign'); }
             else { switchTab('monitor'); }
             if (userData.role >= 1) loadWorkerOptions();
@@ -211,9 +211,10 @@
                 const tbody = document.getElementById('proceduresTableBody');
                 tbody.innerHTML = '';
                 (await res.json()).forEach(p => {
-                    const statusDot = { 'Pendiente': 'bg-gray-300', 'En Proceso': 'bg-blue-500', 'Detenido': 'bg-red-500', 'Finalizado': 'bg-green-500' }[p.status];
+                    const statusColor = { 'Pendiente': 'text-gray-500', 'En Proceso': 'text-blue-500', 'Detenido': 'text-red-500', 'Finalizado': 'text-green-500' }[p.status];
                     const priorityClass = p.priority === 'ALTA' ? 'text-red-600 font-black' : 'text-gray-400 font-bold';
                     const assignedCol = userData.role >= 1 ? `<td class="table-cell font-bold text-gray-800">${p.assigned_username || '---'}</td>` : '';
+                    const deleteBtn = userData.role >= 1 ? `<button onclick="event.stopPropagation(); deleteProcedure(${p.id})" class="ml-3 text-red-400 hover:text-red-600 transition-colors" title="Eliminar Trámite"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></button>` : '';
                     
                     // Badge de notificaciones integrado al texto
                     const badge = p.unread_count > 0 ? `<span class="notification-badge">${p.unread_count}</span>` : '';
@@ -224,29 +225,40 @@
                                 ${p.title} ${badge}
                             </td>
                             <td class="table-cell text-center">
-                                <select onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${userData.role !== 2 ? 'disabled' : ''} class="text-[9px] font-black border-none bg-gray-50 rounded p-1 uppercase ${priorityClass}">
+                                <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${userData.role !== 2 ? 'disabled' : ''} class="text-[9px] font-black border-none bg-gray-50 rounded p-1 uppercase ${priorityClass}">
                                     <option value="NORMAL" ${p.priority==='NORMAL'?'selected':''}>Normal</option>
                                     <option value="ALTA" ${p.priority==='ALTA'?'selected':''}>ALTA</option>
                                 </select>
                             </td>
                             <td class="table-cell text-center">
-                                <div class="flex items-center justify-center gap-2">
-                                    <span class="w-1.5 h-1.5 rounded-full ${statusDot}"></span>
-                                    <span class="font-black text-[9px] uppercase tracking-widest text-gray-400">${p.status}</span>
-                                </div>
+                                <span class="font-black text-[9px] uppercase tracking-widest ${statusColor}">${p.status}</span>
                             </td>
                             ${assignedCol}
                             <td class="table-cell text-center text-[10px] text-gray-400">${new Date(p.created_at).toLocaleDateString()}</td>
                             <td class="table-cell text-right pr-10">
-                                <select onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" class="text-[9px] font-black border-none bg-gray-100 rounded p-2 outline-none uppercase">
-                                    <option value="Pendiente" ${p.status==='Pendiente'?'selected':''}>Pendiente</option>
-                                    <option value="En Proceso" ${p.status==='En Proceso'?'selected':''}>Proceso</option>
-                                    <option value="Detenido" ${p.status==='Detenido'?'selected':''}>Detenido</option>
-                                    <option value="Finalizado" ${p.status==='Finalizado'?'selected':''}>Finalizado</option>
-                                </select>
+                                <div class="flex items-center justify-end">
+                                    <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" class="text-[9px] font-black border-none bg-gray-100 rounded p-2 outline-none uppercase">
+                                        <option value="Pendiente" ${p.status==='Pendiente'?'selected':''}>Pendiente</option>
+                                        <option value="En Proceso" ${p.status==='En Proceso'?'selected':''}>Proceso</option>
+                                        <option value="Detenido" ${p.status==='Detenido'?'selected':''}>Detenido</option>
+                                        <option value="Finalizado" ${p.status==='Finalizado'?'selected':''}>Finalizado</option>
+                                    </select>
+                                    ${deleteBtn}
+                                </div>
                             </td>
                         </tr>`;
                 });
+            }
+        }
+
+        async function deleteProcedure(id) {
+            if (!confirm('¿CONFIRMAR ELIMINACIÓN?\n\nEl trámite será borrado permanentemente del sistema.\nEsta acción es irreversible.')) return;
+            const res = await apiFetch(`/api/procedures/${id}`, { method: 'DELETE' });
+            if (res.ok) {
+                loadProcedures();
+                if (userData.role === 2) loadStats();
+            } else {
+                alert('Error al eliminar el trámite. Verifique sus permisos.');
             }
         }
 
