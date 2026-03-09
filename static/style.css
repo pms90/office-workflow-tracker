@@ -637,6 +637,22 @@ thead {
     color: #ef4444;
 }
 
+.assign-cell {
+    cursor: pointer;
+    color: var(--text-color);
+    transition: color 0.15s, background 0.15s;
+}
+
+.assign-cell:hover {
+    /* color: #2563eb;
+    background: #eff6ff; */
+}
+
+.assign-empty {
+    /* color: #94a3b8;
+    font-style: italic; */
+}
+
 .assign-user-list {
     max-height: 220px;
     overflow-y: auto;
