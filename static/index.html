@@ -328,7 +328,7 @@
                         </td>
                         ${assignedCol}
                         <td class="table-cell text-center table-cell-date">${new Date(p.created_at).toLocaleDateString()}</td>
-                        <td class="table-cell text-center">${Math.ceil((Date.now() - new Date(p.created_at)) / 86400000)}</td>
+                        <td class="table-cell text-center">${Math.ceil(((p.status === 'Finalizado' && p.finished_at ? new Date(p.finished_at) : Date.now()) - new Date(p.created_at)) / 86400000)}</td>
                         <td class="table-cell text-center">
                             <div style="display:flex; gap:4px; justify-content:center; align-items:center;">
                                 ${deleteBtn}

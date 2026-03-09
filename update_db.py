@@ -5,10 +5,15 @@ def update():
     with engine.connect() as conn:
         print("Actualizando base de datos...")
         try:
-            # Añadir la columna priority
             conn.execute(text("ALTER TABLE procedures ADD COLUMN IF NOT EXISTS priority VARCHAR(20) DEFAULT 'Normal'"))
             conn.commit()
             print("Estructura actualizada: Columna 'priority' añadida.")
+        except Exception as e:
+            print(f"Error al actualizar: {e}")
+        try:
+            conn.execute(text("ALTER TABLE procedures ADD COLUMN IF NOT EXISTS finished_at TIMESTAMP"))
+            conn.commit()
+            print("Estructura actualizada: Columna 'finished_at' añadida.")
         except Exception as e:
             print(f"Error al actualizar: {e}")
 

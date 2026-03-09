@@ -173,6 +173,10 @@ def update_procedure_status(
         db.add(log_entry)
         add_system_comment(db, procedure.id, current_user.id, f"Cambio de estado: {old_status} -> {new_status}")
         procedure.status = new_status
+        if new_status == ProcedureStatus.FINISHED:
+            procedure.finished_at = datetime.utcnow()
+        elif procedure.finished_at is not None:
+            procedure.finished_at = None
 
     if 'assigned_id' in status_in.model_fields_set and status_in.assigned_id != procedure.assigned_id and current_user.role >= Role.MANAGER:
         if status_in.assigned_id:
