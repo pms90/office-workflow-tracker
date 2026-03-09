@@ -41,7 +41,7 @@
                     </div>
                     <ul id="navbarLinks" class="nav-links">
                         <li id="nav-monitor" onclick="switchTab('monitor')" class="nav-item">Tramites</li>
-                        <li id="nav-assign" onclick="switchTab('assign')" class="nav-item hidden">Nuevo</li>
+                        <li id="nav-assign" onclick="switchTab('assign')" class="nav-item hidden">Nuevo Trámite</li>
                         <li id="nav-stats" onclick="switchTab('stats')" class="nav-item hidden">Tablero</li>
                     </ul>
                 </div>
@@ -239,13 +239,71 @@
                     <!-- Comment Section Sidebar -->
                     <div id="commentSection">
                         <div id="commentHeader" class="comment-header">
-                            <h3 id="commentTitle" class="comment-header-title">Seguimiento <span id="currentProcTitle"></span></h3>
-                            <button id="btnCloseComments" onclick="document.getElementById('commentSection').classList.add('hidden')" style="background: none; border: none; font-size: 1.5rem; color: #b8b8b8; cursor: pointer;">×</button>
+                            <div class="sidebar-tabs">
+                                <button class="sidebar-tab active" id="tabBtnSeguimiento" onclick="switchSidebarTab('seguimiento')">Seguimiento</button>
+                                <button class="sidebar-tab" id="tabBtnDetalle" onclick="switchSidebarTab('detalle')">Detalle</button>
+                            </div>
+                            <span id="currentProcTitle" class="sidebar-proc-ref"></span>
+                            <button id="btnCloseComments" onclick="document.getElementById('commentSection').classList.add('hidden')" style="background: none; border: none; font-size: 1.5rem; color: #b8b8b8; cursor: pointer; line-height:1;">×</button>
                         </div>
-                        <div id="commentsList"></div>
-                        <div id="commentFormArea" class="comment-input-area">
-                            <textarea id="newCommentText" rows="2" placeholder=" Registrar nota..."></textarea>
-                            <button id="btnSendComment" onclick="sendComment()" class="btn-register-comment">Enviar</button>
+
+                        <!-- Panel: Seguimiento -->
+                        <div id="panelSeguimiento">
+                            <div id="commentsList"></div>
+                            <div id="commentFormArea" class="comment-input-area">
+                                <textarea id="newCommentText" rows="2" placeholder=" Registrar nota..."></textarea>
+                                <button id="btnSendComment" onclick="sendComment()" class="btn-register-comment">Enviar</button>
+                            </div>
+                        </div>
+
+                        <!-- Panel: Detalle -->
+                        <div id="panelDetalle" class="hidden">
+                            <div class="detail-panel">
+                                <div class="detail-row">
+                                    <span class="detail-label">Referencia</span>
+                                    <span class="detail-value" id="det-title"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Estado</span>
+                                    <span class="detail-value" id="det-status"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Prioridad</span>
+                                    <span class="detail-value" id="det-priority"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Asignado</span>
+                                    <span class="detail-value" id="det-assigned"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Partido</span>
+                                    <span class="detail-value" id="det-partido"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Partida</span>
+                                    <span class="detail-value" id="det-partida"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Iniciado</span>
+                                    <span class="detail-value" id="det-created"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Última act.</span>
+                                    <span class="detail-value" id="det-updated"></span>
+                                </div>
+                                <div class="detail-row" id="det-row-finished">
+                                    <span class="detail-label">Finalizado</span>
+                                    <span class="detail-value" id="det-finished"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Días activo</span>
+                                    <span class="detail-value" id="det-days"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Descripción</span>
+                                    <span class="detail-value detail-value-desc" id="det-desc"></span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -535,13 +593,26 @@
         }
 
         async function openComments(id, title) {
-            currentProcId = id; document.getElementById('currentProcTitle').innerText = "#" + title;
+            currentProcId = id;
+            document.getElementById('currentProcTitle').innerText = '#' + title;
             document.getElementById('commentSection').classList.remove('hidden');
-            
+
             await apiFetch(`/api/procedures/${id}/read`, { method: 'POST' });
-            
+
+            // Cargar ambos paneles en paralelo
             loadComments(id);
-            setTimeout(loadProcedures, 200); 
+            loadDetail(id);
+            setTimeout(loadProcedures, 200);
+        }
+
+        let currentSidebarTab = 'seguimiento';
+
+        function switchSidebarTab(tab) {
+            currentSidebarTab = tab;
+            document.getElementById('panelSeguimiento').classList.toggle('hidden', tab !== 'seguimiento');
+            document.getElementById('panelDetalle').classList.toggle('hidden', tab !== 'detalle');
+            document.getElementById('tabBtnSeguimiento').classList.toggle('active', tab === 'seguimiento');
+            document.getElementById('tabBtnDetalle').classList.toggle('active', tab === 'detalle');
         }
 
         async function loadComments(id) {
@@ -563,6 +634,36 @@
                 });
                 list.scrollTop = list.scrollHeight;
             }
+        }
+
+        async function loadDetail(id) {
+            // Buscar en el listado local primero
+            const p = allProcedures.find(x => x.id === id);
+            if (!p) return;
+            const statusLabels = { 'Pendiente': 'Pendiente', 'En Proceso': 'En Proceso', 'Detenido': 'Detenido', 'Finalizado': 'Finalizado' };
+            const now = Date.now();
+            const created = new Date(p.created_at);
+            const end = (p.status === 'Finalizado' && p.finished_at) ? new Date(p.finished_at) : now;
+            const days = Math.ceil((end - created) / 86400000);
+
+            document.getElementById('det-title').innerText     = p.title || '—';
+            document.getElementById('det-status').innerText    = statusLabels[p.status] || p.status;
+            document.getElementById('det-status').className    = 'detail-value det-status-badge det-status-' + (p.status || '').toLowerCase().replace(' ', '-');
+            document.getElementById('det-priority').innerText  = p.priority === 'ALTA' ? 'Alta' : 'Normal';
+            document.getElementById('det-assigned').innerText  = p.assigned_username || '(Sin asignar)';
+            document.getElementById('det-partido').innerText   = p.partido != null ? p.partido : '—';
+            document.getElementById('det-partida').innerText   = p.partida != null ? String(p.partida).padStart(6, '0') : '—';
+            document.getElementById('det-created').innerText   = created.toLocaleString('es-AR');
+            document.getElementById('det-updated').innerText   = new Date(p.updated_at).toLocaleString('es-AR');
+            const rowFinished = document.getElementById('det-row-finished');
+            if (p.finished_at) {
+                rowFinished.classList.remove('hidden');
+                document.getElementById('det-finished').innerText = new Date(p.finished_at).toLocaleString('es-AR');
+            } else {
+                rowFinished.classList.add('hidden');
+            }
+            document.getElementById('det-days').innerText      = days;
+            document.getElementById('det-desc').innerText      = p.description || '—';
         }
 
         async function sendComment() {

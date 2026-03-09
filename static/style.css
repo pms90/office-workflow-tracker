@@ -678,6 +678,7 @@ main {
     cursor: pointer;
     accent-color: var(--primary-color);
     flex-shrink: 0;
+    max-width: 30px;
 }
 
 /* Monitor Table */
@@ -942,11 +943,50 @@ thead {
 
 .comment-header {
     background-color: rgba(249, 250, 251, 0.5);
-    padding: 1.5rem 2rem;
+    padding: 0.6rem 1rem 0 1.25rem;
     border-bottom: 1px solid #f1f1f1;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    gap: 0.75rem;
+}
+
+/* Sidebar tabs */
+.sidebar-tabs {
+    display: flex;
+    gap: 0;
+    flex: 1;
+}
+
+.sidebar-tab {
+    padding: 0.7rem 1.1rem 0.65rem;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #b0b0b0;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+    margin-bottom: -1px;
+}
+
+.sidebar-tab:hover { color: #64748b; }
+
+.sidebar-tab.active {
+    color: #334155;
+    border-bottom-color: #334155;
+}
+
+.sidebar-proc-ref {
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 120px;
 }
 
 .comment-header-title {
@@ -956,6 +996,74 @@ thead {
     text-transform: uppercase;
     letter-spacing: 0.1em;
 }
+
+/* Panel: Seguimiento */
+#panelSeguimiento {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    height: calc(100% - 42px);
+}
+
+/* Panel: Detalle */
+#panelDetalle {
+    height: calc(100% - 42px);
+    overflow-y: auto;
+}
+
+.detail-panel {
+    padding: 1.1rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.detail-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid #f4f4f4;
+}
+
+.detail-row:last-child { border-bottom: none; }
+
+.detail-label {
+    font-size: 9px;
+    font-weight: 800;
+    color: #b0b0b0;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    min-width: 80px;
+    flex-shrink: 0;
+}
+
+.detail-value {
+    font-size: 0.82rem;
+    color: #334155;
+    font-weight: 500;
+    word-break: break-word;
+}
+
+.detail-value-desc {
+    font-size: 0.8rem;
+    color: #64748b;
+    white-space: pre-wrap;
+}
+
+.det-status-badge {
+    display: inline-block;
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.det-status-pendiente   { background: #f1f5f9; color: #64748b; }
+.det-status-en-proceso  { background: #eff6ff; color: #2563eb; }
+.det-status-detenido    { background: #fef2f2; color: #dc2626; }
+.det-status-finalizado  { background: #f0fdf4; color: #059669; }
 
 #commentsList {
     padding: 2rem;
