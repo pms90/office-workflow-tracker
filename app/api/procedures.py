@@ -1,7 +1,8 @@
 from typing import List, Optional
 from datetime import datetime
+from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
 
 from app.db import get_db
@@ -30,57 +31,88 @@ def read_procedure_stats(
     return {status.value: count for status, count in stats}
 
 
-@router.get("/", response_model=List[procedure_schema.Procedure])
+@router.get("/", response_model=List[procedure_schema.ProcedureLight])
 def read_procedures(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     skip: int = 0,
     limit: int = 100
 ):
-    query = db.query(Procedure)
+    query = db.query(Procedure).options(joinedload(Procedure.assigned))
     if current_user.role == Role.BOSS:
-        pass 
+        pass
     elif current_user.role == Role.MANAGER:
         query = query.filter(Procedure.sector_id == current_user.sector_id)
-    else: 
+    else:
         query = query.filter(Procedure.assigned_id == current_user.id)
-        
+
     procedures = query.offset(skip).limit(limit).all()
-    
-    for p in procedures:
-        # Inyectar username del asignado
-        if p.assigned_id:
-            assigned = db.query(User).filter(User.id == p.assigned_id).first()
-            p.assigned_username = assigned.username if assigned else "Desconocido"
-        
-        # Inyectar username de los comentarios
-        for c in p.comments:
-            user = db.query(User).filter(User.id == c.user_id).first()
-            c.username = user.username if user else "Desconocido"
-        
-        # Calcular notificaciones no leídas
-        view = db.query(ProcedureView).filter(
+    if not procedures:
+        return procedures
+
+    proc_ids = [p.id for p in procedures]
+
+    # 1 query: views del usuario para calcular no-leídos
+    view_map = {
+        v.procedure_id: v.last_viewed_at
+        for v in db.query(ProcedureView).filter(
             ProcedureView.user_id == current_user.id,
-            ProcedureView.procedure_id == p.id
-        ).first()
-        
-        last_viewed = view.last_viewed_at if view else datetime.min
-        
-        unread_logs = db.query(ProcedureLog).filter(
-            ProcedureLog.procedure_id == p.id,
-            ProcedureLog.timestamp > last_viewed,
-            ProcedureLog.changed_by_id != current_user.id
-        ).count()
-        
-        unread_comments = db.query(Comment).filter(
-            Comment.procedure_id == p.id,
-            Comment.created_at > last_viewed,
-            Comment.user_id != current_user.id
-        ).count()
-        
-        p.unread_count = unread_logs + unread_comments
-            
+            ProcedureView.procedure_id.in_(proc_ids)
+        ).all()
+    }
+
+    # 1 query: timestamps de logs de otros usuarios
+    logs_by_proc: dict = defaultdict(list)
+    for proc_id, ts in db.query(ProcedureLog.procedure_id, ProcedureLog.timestamp).filter(
+        ProcedureLog.procedure_id.in_(proc_ids),
+        ProcedureLog.changed_by_id != current_user.id
+    ).all():
+        logs_by_proc[proc_id].append(ts)
+
+    # 1 query: timestamps de comentarios de otros usuarios
+    comments_by_proc: dict = defaultdict(list)
+    for proc_id, ts in db.query(Comment.procedure_id, Comment.created_at).filter(
+        Comment.procedure_id.in_(proc_ids),
+        Comment.user_id != current_user.id
+    ).all():
+        comments_by_proc[proc_id].append(ts)
+
+    for p in procedures:
+        last_viewed = view_map.get(p.id, datetime.min)
+        p.unread_count = (
+            sum(1 for ts in logs_by_proc[p.id] if ts > last_viewed) +
+            sum(1 for ts in comments_by_proc[p.id] if ts > last_viewed)
+        )
+        p.assigned_username = p.assigned.username if p.assigned else None
+
     return procedures
+
+
+@router.get("/{procedure_id}/tracking", response_model=procedure_schema.ProcedureTracking)
+def get_procedure_tracking(
+    procedure_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    procedure = db.query(Procedure).filter(Procedure.id == procedure_id).first()
+    if not procedure:
+        raise HTTPException(status_code=404, detail="Trámite no encontrado")
+
+    if current_user.role == Role.WORKER and procedure.assigned_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Sin acceso a este trámite")
+    if current_user.role == Role.MANAGER and procedure.sector_id != current_user.sector_id:
+        raise HTTPException(status_code=403, detail="Sin acceso a este trámite")
+
+    # Batch: usernames de los comentarios en 1 query
+    user_ids = {c.user_id for c in procedure.comments}
+    users = {
+        u.id: u.username
+        for u in db.query(User).filter(User.id.in_(user_ids)).all()
+    } if user_ids else {}
+    for c in procedure.comments:
+        c.username = users.get(c.user_id, "Desconocido")
+
+    return procedure
 
 
 @router.post("/{procedure_id}/read")

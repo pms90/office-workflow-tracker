@@ -383,12 +383,12 @@
         }
 
         async function loadComments(id) {
-            const res = await apiFetch('/api/procedures/');
+            const res = await apiFetch(`/api/procedures/${id}/tracking`);
             if (res.ok) {
-                const proc = (await res.json()).find(p => p.id === id);
+                const tracking = await res.json();
                 const list = document.getElementById('commentsList');
                 list.innerHTML = '';
-                proc.comments.forEach(c => {
+                tracking.comments.forEach(c => {
                     const isSystem = c.text.includes("[SISTEMA]");
                     list.innerHTML += `
                         <div class="comment-item ${isSystem ? 'comment-system' : 'comment-user'} animate-in slide-in-from-right-2">
@@ -500,7 +500,7 @@
             return str;
         }
 
-        function exportCSV() {
+        async function exportCSV() {
             const includeTracking = document.getElementById('exportIncludeTracking').checked;
             const procedures = filteredProcedures;
             const rows = [];
@@ -509,6 +509,15 @@
             const trackingHeaders = ['Tipo Evento', 'Fecha Evento', 'Actor', 'Detalle'];
             const headers = includeTracking ? [...baseHeaders, ...trackingHeaders] : baseHeaders;
             rows.push(headers.map(csvEscape).join(','));
+
+            // Si se incluye seguimiento, obtener tracking de todos los trámites en paralelo
+            const trackingMap = {};
+            if (includeTracking) {
+                await Promise.all(procedures.map(async p => {
+                    const res = await apiFetch(`/api/procedures/${p.id}/tracking`);
+                    trackingMap[p.id] = res.ok ? await res.json() : { comments: [], logs: [] };
+                }));
+            }
 
             procedures.forEach(p => {
                 const started = new Date(p.created_at);
@@ -528,8 +537,9 @@
                 if (includeTracking) {
                     rows.push([...baseRow, '', '', '', ''].map(csvEscape).join(','));
 
+                    const tracking = trackingMap[p.id] || { comments: [], logs: [] };
                     const events = [];
-                    (p.logs || []).forEach(log => {
+                    (tracking.logs || []).forEach(log => {
                         events.push({
                             type: 'Cambio de Estado',
                             date: new Date(log.timestamp),
@@ -537,7 +547,7 @@
                             detail: `${log.old_status || 'Creado'} → ${log.new_status}`
                         });
                     });
-                    (p.comments || []).forEach(c => {
+                    (tracking.comments || []).forEach(c => {
                         events.push({
                             type: 'Comentario',
                             date: new Date(c.created_at),
