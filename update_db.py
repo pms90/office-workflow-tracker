@@ -16,6 +16,18 @@ def update():
             print("Estructura actualizada: Columna 'finished_at' añadida.")
         except Exception as e:
             print(f"Error al actualizar: {e}")
+        try:
+            conn.execute(text("ALTER TABLE procedures ADD COLUMN IF NOT EXISTS partido INTEGER"))
+            conn.commit()
+            print("Estructura actualizada: Columna 'partido' añadida.")
+        except Exception as e:
+            print(f"Error al actualizar: {e}")
+        try:
+            conn.execute(text("ALTER TABLE procedures ADD COLUMN IF NOT EXISTS partida INTEGER"))
+            conn.commit()
+            print("Estructura actualizada: Columna 'partida' añadida.")
+        except Exception as e:
+            print(f"Error al actualizar: {e}")
 
 if __name__ == "__main__":
     update()

@@ -34,6 +34,8 @@ class ProcedureBase(BaseModel):
     description: Optional[str] = None
     status: ProcedureStatus = ProcedureStatus.PENDING
     priority: ProcedurePriority = ProcedurePriority.NORMAL
+    partido: Optional[int] = None
+    partida: Optional[int] = None
 
 
 class ProcedureCreate(ProcedureBase):

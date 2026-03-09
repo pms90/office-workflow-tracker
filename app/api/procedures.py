@@ -202,7 +202,9 @@ def create_procedure(
         sector_id=sector_id,
         creator_id=current_user.id,
         assigned_id=procedure_in.assigned_id,
-        priority=priority
+        priority=priority,
+        partido=procedure_in.partido,
+        partida=procedure_in.partida,
     )
     db.add(db_obj)
     db.commit()

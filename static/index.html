@@ -130,25 +130,43 @@
 
             <!-- Tab: Assign (New Procedure) -->
             <section id="tab-assign" class="hidden animate-in fade-in">
-                <div id="assignFormContainer" class="form-container">
-                    <h2 id="assignTitle" class="section-title">Nueva Asignación</h2>
-                    <form id="createProcedureForm">
-                        <div id="assignRow1" class="grid-2 mb-8">
-                            <div class="form-group">
-                                <label id="labelTitle" class="form-label">Referencia</label>
-                                <input id="inputTitle" type="text" name="title" required placeholder="Nombre del trámite">
+                <div class="new-form-container">
+                    <div class="new-form-header">
+                        <h2 class="new-form-title">Nuevo Trámite</h2>
+                    </div>
+                    <div class="new-form-body">
+                    <form id="createProcedureForm" autocomplete="off">
+
+                        <div class="new-form-group">
+                            <label class="form-label">Identificación</label>
+                            <div class="partida-row">
+                                <div class="partida-field">
+                                    <span class="partida-hint">Partido</span>
+                                    <input id="inputPartido" type="number" name="partido" min="1" max="999" placeholder="000" class="input-partido">
+                                </div>
+                                <span class="partida-sep">—</span>
+                                <div class="partida-field">
+                                    <span class="partida-hint">Partida</span>
+                                    <input id="inputPartida" type="number" name="partida" min="1" max="999999" placeholder="000000" class="input-partida">
+                                </div>
                             </div>
-                            <div class="form-group">
-                                <label id="labelPriority" class="form-label">Prioridad Inicial</label>
+                        </div>
+
+                        <div class="new-form-group">
+                            <label class="form-label">Referencia</label>
+                            <input id="inputTitle" type="text" name="title" required placeholder="Nombre o descripción del trámite">
+                        </div>
+
+                        <div class="new-form-2col">
+                            <div class="new-form-group">
+                                <label class="form-label">Prioridad</label>
                                 <select id="create_priority" name="priority">
                                     <option value="NORMAL">Normal</option>
                                     <option value="ALTA">Alta</option>
                                 </select>
                             </div>
-                        </div>
-                        <div id="assignRow2" class="grid-2 mb-8">
-                            <div class="form-group">
-                                <label id="labelSector" class="form-label">Sector</label>
+                            <div class="new-form-group">
+                                <label class="form-label">Sector</label>
                                 <select id="selectSector" name="sector_id" required>
                                     <option value="1">Sector A</option>
                                     <option value="2">Sector B</option>
@@ -156,16 +174,20 @@
                                     <option value="4">Sector D</option>
                                 </select>
                             </div>
-                            <div class="form-group">
-                                <label id="labelAssigned" class="form-label">Responsable</label>
-                                <select id="proc_assigned" name="assigned_id"></select>
-                            </div>
                         </div>
-                        <div id="assignAction" class="flex justify-between items-center mt-4">
-                            <span></span>
+
+                        <div class="new-form-group">
+                            <label class="form-label">Responsable</label>
+                            <input type="text" id="newAssignSearch" placeholder="Buscar responsable..." class="new-assign-search" oninput="filterNewAssignList(this.value)" autocomplete="off">
+                            <div id="newAssignList" class="new-assign-list"></div>
+                        </div>
+
+                        <div class="new-form-footer">
                             <button id="btnSubmitProcedure" type="submit" class="btn-arba">Confirmar Carga</button>
                         </div>
+
                     </form>
+                    </div>
                 </div>
             </section>
 
@@ -233,7 +255,7 @@
 
     <script>
         let userData = null, currentProcId = null, allProcedures = [], filteredProcedures = [], workersList = [], assigningProcId = null, assignSelectedId = null;
-        let dailyChart = null, statusChart = null;
+        let dailyChart = null, statusChart = null, newFormAssignedId = null;
 
         async function apiFetch(url, options = {}) {
             const token = localStorage.getItem('access_token');
@@ -250,6 +272,7 @@
             document.getElementById('nav-' + tabName).classList.add('nav-item-active');
             if (tabName === 'stats') loadStats();
             if (tabName === 'monitor') loadProcedures();
+            if (tabName === 'assign') { newFormAssignedId = null; renderNewAssignList(''); document.getElementById('newAssignSearch').value = ''; }
         }
 
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -370,10 +393,30 @@
             const res = await apiFetch('/api/auth/users');
             if (res.ok) {
                 workersList = await res.json();
-                const select = document.getElementById('proc_assigned');
-                select.innerHTML = '<option value="">-- Pool General --</option>';
-                workersList.filter(u => u.role === 0).forEach(u => select.innerHTML += `<option value="${u.id}">${u.username}</option>`);
+                renderNewAssignList('');
             }
+        }
+
+        function renderNewAssignList(query) {
+            const list = document.getElementById('newAssignList');
+            if (!list) return;
+            const q = (query || '').toLowerCase();
+            const filtered = workersList.filter(u => u.role === 0 && (!q || u.username.toLowerCase().includes(q)));
+            const unselClass = newFormAssignedId === null ? 'new-assign-item selected' : 'new-assign-item';
+            list.innerHTML = `<div class="${unselClass}" onclick="selectNewAssignUser(this)" data-id="">(Sin asignar)</div>`;
+            filtered.forEach(u => {
+                const cls = u.id === newFormAssignedId ? 'new-assign-item selected' : 'new-assign-item';
+                list.innerHTML += `<div class="${cls}" onclick="selectNewAssignUser(this)" data-id="${u.id}">${u.username}</div>`;
+            });
+        }
+
+        function filterNewAssignList(query) { renderNewAssignList(query); }
+
+        function selectNewAssignUser(el) {
+            newFormAssignedId = el.dataset.id ? parseInt(el.dataset.id) : null;
+            document.querySelectorAll('#newAssignList .new-assign-item').forEach(i => i.classList.remove('selected'));
+            el.classList.add('selected');
+            document.getElementById('newAssignSearch').value = newFormAssignedId !== null ? el.innerText : '';
         }
 
         async function loadProcedures() {
@@ -452,7 +495,7 @@
                 tbody.innerHTML += `
                     <tr class="hover-row" onclick="openComments(${p.id}, '${p.title}')">
                         <td class="table-cell table-cell-title">
-                            ${p.title} ${badge}
+                            ${p.title} ${badge}${(p.partido || p.partida) ? `<span class="proc-partida-tag">${p.partido ?? '?'}-${p.partida != null ? String(p.partida).padStart(6,'0') : '?'}</span>` : ''}
                         </td>
                         <td class="table-cell text-center">
                             <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${userData.role !== 2 ? 'disabled' : ''} class="priority-select ${priorityClass}">
@@ -591,9 +634,23 @@
         document.getElementById('createProcedureForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const fd = new FormData(e.target);
-            const body = { title: fd.get('title'), priority: fd.get('priority'), sector_id: parseInt(fd.get('sector_id')), assigned_id: fd.get('assigned_id') ? parseInt(fd.get('assigned_id')) : null };
+            const partidoVal = fd.get('partido');
+            const partidaVal = fd.get('partida');
+            const body = {
+                title: fd.get('title'),
+                priority: fd.get('priority'),
+                sector_id: parseInt(fd.get('sector_id')),
+                assigned_id: newFormAssignedId || null,
+                partido: partidoVal ? parseInt(partidoVal) : null,
+                partida: partidaVal ? parseInt(partidaVal) : null
+            };
             const res = await apiFetch('/api/procedures/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-            if (res.ok) { e.target.reset(); switchTab('monitor'); }
+            if (res.ok) {
+                e.target.reset();
+                newFormAssignedId = null;
+                renderNewAssignList('');
+                switchTab('monitor');
+            }
         });
 
         function logout() { localStorage.clear(); window.location.reload(); }

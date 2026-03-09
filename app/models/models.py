@@ -61,6 +61,8 @@ class Procedure(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    partido: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    partida: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     creator: Mapped["User"] = relationship("User", foreign_keys=[creator_id], back_populates="created_procedures")
     assigned: Mapped[Optional["User"]] = relationship("User", foreign_keys=[assigned_id], back_populates="assigned_procedures")
