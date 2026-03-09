@@ -1,5 +1,5 @@
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
@@ -25,10 +25,55 @@ def add_system_comment(db: Session, procedure_id: int, user_id: int, text: str):
 @router.get("/stats")
 def read_procedure_stats(
     db: Session = Depends(get_db),
-    current_user: User = Depends(check_role([Role.BOSS]))
+    current_user: User = Depends(check_role([Role.BOSS])),
+    period: int = 30
 ):
-    stats = db.query(Procedure.status, func.count(Procedure.id)).group_by(Procedure.status).all()
-    return {status.value: count for status, count in stats}
+    cutoff = datetime.utcnow() - timedelta(days=max(1, min(period, 365)))
+
+    # Counts por estado
+    status_rows = db.query(Procedure.status, func.count(Procedure.id)).group_by(Procedure.status).all()
+    status_counts = {s.value: c for s, c in status_rows}
+    total = sum(status_counts.values())
+    stock = (status_counts.get("Pendiente", 0) +
+             status_counts.get("En Proceso", 0) +
+             status_counts.get("Detenido", 0))
+
+    # Trámites iniciados por día (último período)
+    started_rows = db.query(
+        func.date(Procedure.created_at).label("day"),
+        func.count(Procedure.id)
+    ).filter(Procedure.created_at >= cutoff)\
+     .group_by(func.date(Procedure.created_at))\
+     .order_by(func.date(Procedure.created_at)).all()
+
+    # Trámites finalizados por día (último período)
+    finished_rows = db.query(
+        func.date(Procedure.finished_at).label("day"),
+        func.count(Procedure.id)
+    ).filter(
+        Procedure.finished_at >= cutoff,
+        Procedure.finished_at.isnot(None)
+    ).group_by(func.date(Procedure.finished_at))\
+     .order_by(func.date(Procedure.finished_at)).all()
+
+    # Promedio de días de resolución (solo finalizados con finished_at)
+    avg_resolution = db.query(
+        func.avg(
+            func.extract("epoch", Procedure.finished_at - Procedure.created_at) / 86400
+        )
+    ).filter(
+        Procedure.status == ProcedureStatus.FINISHED,
+        Procedure.finished_at.isnot(None)
+    ).scalar()
+
+    return {
+        "status_counts": status_counts,
+        "total": total,
+        "stock": stock,
+        "avg_resolution_days": round(float(avg_resolution), 1) if avg_resolution is not None else None,
+        "daily_started":  [{"date": str(r[0]), "count": r[1]} for r in started_rows],
+        "daily_finished": [{"date": str(r[0]), "count": r[1]} for r in finished_rows],
+    }
 
 
 @router.get("/", response_model=List[procedure_schema.ProcedureLight])

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SEG - Gestión de Procesos</title>
     <link rel="stylesheet" href="/static/style.css?v=3">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body id="appBody">
 
@@ -58,23 +59,72 @@
             
             <!-- Tab: Stats -->
             <section id="tab-stats" class="hidden animate-in fade-in">
-                <div id="statsGrid" class="stats-grid">
-                    <div id="cardPending" class="stat-card stat-card-pending">
-                        <p class="stat-label">Pendientes</p>
-                        <p id="stat-pending" class="stat-value">0</p>
+                <div class="tablero-container">
+
+                    <div class="tablero-header">
+                        <div>
+                            <h2 class="tablero-title">Tablero de Control</h2>
+                            <p class="tablero-subtitle" id="tableroUpdated">—</p>
+                        </div>
+                        <div class="tablero-controls">
+                            <label class="tablero-period-label">Período</label>
+                            <select id="statsPeriod" class="tablero-period-select" onchange="loadStats()">
+                                <option value="7">7 días</option>
+                                <option value="30" selected>30 días</option>
+                                <option value="90">90 días</option>
+                            </select>
+                        </div>
                     </div>
-                    <div id="cardProgress" class="stat-card stat-card-progress">
-                        <p class="stat-label">En Proceso</p>
-                        <p id="stat-progress" class="stat-value">0</p>
+
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <span class="kpi-label">Total registrado</span>
+                            <span class="kpi-value" id="kpi-total">—</span>
+                        </div>
+                        <div class="kpi-card kpi-pending">
+                            <span class="kpi-label">Pendientes</span>
+                            <span class="kpi-value" id="kpi-pending">—</span>
+                        </div>
+                        <div class="kpi-card kpi-progress">
+                            <span class="kpi-label">En Proceso</span>
+                            <span class="kpi-value" id="kpi-progress">—</span>
+                        </div>
+                        <div class="kpi-card kpi-stopped">
+                            <span class="kpi-label">Detenidos</span>
+                            <span class="kpi-value" id="kpi-stopped">—</span>
+                        </div>
+                        <div class="kpi-card kpi-finished">
+                            <span class="kpi-label">Finalizados</span>
+                            <span class="kpi-value" id="kpi-finished">—</span>
+                        </div>
+                        <div class="kpi-card kpi-stock">
+                            <span class="kpi-label">Stock activo</span>
+                            <span class="kpi-value" id="kpi-stock">—</span>
+                            <span class="kpi-sublabel">pend. + proc. + deten.</span>
+                        </div>
+                        <div class="kpi-card">
+                            <span class="kpi-label">Prom. resolución</span>
+                            <span class="kpi-value" id="kpi-avgdays">—</span>
+                            <span class="kpi-sublabel">días (finalizados)</span>
+                        </div>
                     </div>
-                    <div id="cardStopped" class="stat-card stat-card-stopped">
-                        <p class="stat-label">Detenidos</p>
-                        <p id="stat-stopped" class="stat-value">0</p>
+
+                    <div class="charts-row">
+                        <div class="chart-card chart-card-wide">
+                            <p class="chart-title">
+                                Actividad diaria
+                                <span id="chartPeriodBadge" class="chart-period-badge">últimos 30 días</span>
+                            </p>
+                            <canvas id="chartDaily"></canvas>
+                        </div>
+                        <div class="chart-card">
+                            <p class="chart-title">Distribución por estado</p>
+                            <div class="chart-donut-wrapper">
+                                <canvas id="chartStatus"></canvas>
+                            </div>
+                        </div>
                     </div>
-                    <div id="cardFinished" class="stat-card stat-card-finished">
-                        <p class="stat-label">Finalizados</p>
-                        <p id="stat-finished" class="stat-value">0</p>
-                    </div>
+
                 </div>
             </section>
 
@@ -183,6 +233,7 @@
 
     <script>
         let userData = null, currentProcId = null, allProcedures = [], filteredProcedures = [], workersList = [], assigningProcId = null, assignSelectedId = null;
+        let dailyChart = null, statusChart = null;
 
         async function apiFetch(url, options = {}) {
             const token = localStorage.getItem('access_token');
@@ -237,14 +288,82 @@
         }
 
         async function loadStats() {
-            const res = await apiFetch('/api/procedures/stats');
-            if (res.ok) {
-                const stats = await res.json();
-                document.getElementById('stat-pending').innerText = stats['Pendiente'] || 0;
-                document.getElementById('stat-progress').innerText = stats['En Proceso'] || 0;
-                document.getElementById('stat-stopped').innerText = stats['Detenido'] || 0;
-                document.getElementById('stat-finished').innerText = stats['Finalizado'] || 0;
+            const period = document.getElementById('statsPeriod')?.value || 30;
+            document.getElementById('chartPeriodBadge').innerText = `últimos ${period} días`;
+
+            const res = await apiFetch(`/api/procedures/stats?period=${period}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            const sc = data.status_counts || {};
+
+            document.getElementById('kpi-total').innerText    = data.total ?? '—';
+            document.getElementById('kpi-pending').innerText  = sc['Pendiente'] ?? 0;
+            document.getElementById('kpi-progress').innerText = sc['En Proceso'] ?? 0;
+            document.getElementById('kpi-stopped').innerText  = sc['Detenido'] ?? 0;
+            document.getElementById('kpi-finished').innerText = sc['Finalizado'] ?? 0;
+            document.getElementById('kpi-stock').innerText    = data.stock ?? '—';
+            document.getElementById('kpi-avgdays').innerText  = data.avg_resolution_days != null ? data.avg_resolution_days : '—';
+            document.getElementById('tableroUpdated').innerText = 'Actualizado: ' + new Date().toLocaleString('es-AR');
+
+            // Generar etiquetas para los últimos N días
+            const days = parseInt(period);
+            const labels = [];
+            for (let i = days - 1; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                labels.push(d.toISOString().slice(0, 10));
             }
+            const shortLabels = labels.map(d => { const p = d.split('-'); return p[2] + '/' + p[1]; });
+
+            const smMap = {};
+            (data.daily_started  || []).forEach(r => smMap[r.date] = r.count);
+            const fmMap = {};
+            (data.daily_finished || []).forEach(r => fmMap[r.date] = r.count);
+
+            const startedArr  = labels.map(d => smMap[d] || 0);
+            const finishedArr = labels.map(d => fmMap[d] || 0);
+
+            // Gráfico de barras: actividad diaria
+            if (dailyChart) dailyChart.destroy();
+            dailyChart = new Chart(document.getElementById('chartDaily'), {
+                type: 'bar',
+                data: {
+                    labels: shortLabels,
+                    datasets: [
+                        { label: 'Iniciados',   data: startedArr,  backgroundColor: 'rgba(99,102,241,0.55)',  borderColor: '#6366f1', borderWidth: 1, borderRadius: 3 },
+                        { label: 'Finalizados', data: finishedArr, backgroundColor: 'rgba(16,185,129,0.55)', borderColor: '#10b981', borderWidth: 1, borderRadius: 3 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 }, padding: 12 } } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 11 } }, grid: { color: '#f1f1f1' } },
+                        x: { ticks: { font: { size: 10 }, maxRotation: 50 }, grid: { display: false } }
+                    }
+                }
+            });
+
+            // Gráfico de dona: distribución por estado
+            if (statusChart) statusChart.destroy();
+            statusChart = new Chart(document.getElementById('chartStatus'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pendiente', 'En Proceso', 'Detenido', 'Finalizado'],
+                    datasets: [{
+                        data: [sc['Pendiente']||0, sc['En Proceso']||0, sc['Detenido']||0, sc['Finalizado']||0],
+                        backgroundColor: ['#cbd5e1', '#3b82f6', '#ef4444', '#10b981'],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    cutout: '62%',
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 }, padding: 10 } } }
+                }
+            });
         }
 
         async function loadWorkerOptions() {
