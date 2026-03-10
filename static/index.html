@@ -310,6 +310,9 @@
                 <!-- Barra de Filtros -->
                 <div id="filterBar" class="filter-bar">
                     <input type="text" id="filterId" placeholder="Buscar ref..." class="filter-input filter-input-id" oninput="applyFilters(this.value)">
+                    <select id="filterSector" class="filter-input filter-input-sector" onchange="applyFilters()">
+                        <option value="">Todos los grupos</option>
+                    </select>
                     <div class="filter-status-group">
                         <button class="filter-status-btn" data-status="Pendiente" onclick="toggleStatusFilter('Pendiente')">Pendiente</button>
                         <button class="filter-status-btn" data-status="En Proceso" onclick="toggleStatusFilter('En Proceso')">En Proceso</button>
@@ -390,6 +393,10 @@
                                 <div class="detail-row">
                                     <span class="detail-label">Asignado</span>
                                     <span class="detail-value" id="det-assigned"></span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Grupo</span>
+                                    <span class="detail-value" id="det-sector"></span>
                                 </div>
                                 <div class="detail-row">
                                     <span class="detail-label">Partido</span>
@@ -488,9 +495,16 @@
             return isAdminRole(userData?.role);
         }
 
+        function getSectorLabel(sectorId) {
+            if (sectorId == null) return 'Sin grupo';
+            const sector = adminSectors.find(item => item.id === sectorId);
+            return sector ? sector.name : 'Sin grupo';
+        }
+
         function renderSectorSelectOptions() {
             const createSelect = document.getElementById('selectSector');
             const adminSelect = document.getElementById('adminUserSector');
+            const filterSectorSelect = document.getElementById('filterSector');
             const sectorOptions = adminSectors.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
 
             if (createSelect) {
@@ -509,6 +523,14 @@
                 const previousValue = adminSelect.value;
                 adminSelect.innerHTML = `<option value="">Sin grupo</option>${sectorOptions}`;
                 if (previousValue !== '') adminSelect.value = previousValue;
+            }
+
+            if (filterSectorSelect) {
+                const previousValue = filterSectorSelect.value;
+                filterSectorSelect.innerHTML = `<option value="">Todos los grupos</option>${sectorOptions}`;
+                if (previousValue !== '') {
+                    filterSectorSelect.value = previousValue;
+                }
             }
         }
 
@@ -891,12 +913,14 @@
 
         function applyFilters(refInput) {
             const refVal = (refInput !== undefined ? String(refInput) : document.getElementById('filterId').value).trim().toLowerCase();
+            const sectorVal = document.getElementById('filterSector') ? document.getElementById('filterSector').value : '';
             const assignedVal = document.getElementById('filterAssigned') ? document.getElementById('filterAssigned').value.trim().toLowerCase() : '';
             const dateFromVal = document.getElementById('filterDateFrom').value;
             const dateToVal = document.getElementById('filterDateTo').value;
 
             const filtered = allProcedures.filter(p => {
                 if (refVal && !p.title.toLowerCase().includes(refVal)) return false;
+                if (sectorVal && String(p.sector_id) !== sectorVal) return false;
                 if (activeStatuses.size > 0 && !activeStatuses.has(p.status)) return false;
                 if (assignedVal && !(p.assigned_username || '').toLowerCase().includes(assignedVal)) return false;
                 if (dateFromVal) {
@@ -918,6 +942,7 @@
 
         function clearFilters() {
             document.getElementById('filterId').value = '';
+            if (document.getElementById('filterSector')) document.getElementById('filterSector').value = '';
             activeStatuses.clear();
             document.querySelectorAll('.filter-status-btn').forEach(btn => btn.classList.remove('active'));
             if (document.getElementById('filterAssigned')) document.getElementById('filterAssigned').value = '';
@@ -1188,6 +1213,7 @@
             document.getElementById('det-status').className    = 'detail-value det-status-badge det-status-' + (p.status || '').toLowerCase().replace(' ', '-');
             document.getElementById('det-priority').innerText  = p.priority === 'ALTA' ? 'Alta' : 'Normal';
             document.getElementById('det-assigned').innerText  = p.assigned_username || '(Sin asignar)';
+            document.getElementById('det-sector').innerText    = getSectorLabel(p.sector_id);
             document.getElementById('det-partido').innerText   = p.partido != null ? p.partido : '—';
             document.getElementById('det-partida').innerText   = p.partida != null ? String(p.partida).padStart(6, '0') : '—';
             document.getElementById('det-created').innerText   = created.toLocaleString('es-AR');

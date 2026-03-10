@@ -800,6 +800,12 @@ main {
     /* max-width: 7ch; */
 }
 
+.filter-input-sector {
+    width: 20ch;
+    min-width: 16ch;
+    cursor: pointer;
+}
+
 .filter-input-assigned {
     width: 24ch;
 }
