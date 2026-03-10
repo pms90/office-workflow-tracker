@@ -70,6 +70,13 @@
                         </div>
 
                         <div class="tablero-sidebar-card">
+                            <label class="tablero-period-label" for="statsSector">Grupo</label>
+                            <select id="statsSector" class="tablero-period-select" onchange="loadStats()">
+                                <option value="">Todos los sectores</option>
+                            </select>
+                        </div>
+
+                        <div class="tablero-sidebar-card">
                             <label class="tablero-period-label" for="statsPeriod">Período</label>
                             <select id="statsPeriod" class="tablero-period-select" onchange="loadStats()">
                                 <option value="7">7 días</option>
@@ -84,7 +91,7 @@
 
                             <div class="tablero-header">
                                 <div>
-                                    <h2 class="tablero-title">Tablero de Control</h2>
+                                    <h2 id="tableroTitle" class="tablero-title">Todos los sectores</h2>
                                     <p class="tablero-subtitle" id="tableroUpdated">—</p>
                                 </div>
                             </div>
@@ -324,7 +331,7 @@
                 <div id="filterBar" class="filter-bar">
                     <input type="text" id="filterId" placeholder="Buscar ref..." class="filter-input filter-input-id" oninput="applyFilters(this.value)">
                     <select id="filterSector" class="filter-input filter-input-sector" onchange="applyFilters()">
-                        <option value="">Todos los grupos</option>
+                        <option value="">Todos los sectores</option>
                     </select>
                     <div class="filter-status-group">
                         <button class="filter-status-btn" data-status="Pendiente" onclick="toggleStatusFilter('Pendiente')">Pendiente</button>
@@ -608,6 +615,7 @@
             const createSelect = document.getElementById('selectSector');
             const adminSelect = document.getElementById('adminUserSector');
             const filterSectorSelect = document.getElementById('filterSector');
+            const statsSectorSelect = document.getElementById('statsSector');
             const sectorOptions = adminSectors.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
 
             if (createSelect) {
@@ -630,9 +638,30 @@
 
             if (filterSectorSelect) {
                 const previousValue = filterSectorSelect.value;
-                filterSectorSelect.innerHTML = `<option value="">Todos los grupos</option>${sectorOptions}`;
+                filterSectorSelect.innerHTML = `<option value="">Todos los sectores</option>${sectorOptions}`;
                 if (previousValue !== '') {
                     filterSectorSelect.value = previousValue;
+                }
+            }
+
+            if (statsSectorSelect) {
+                const previousValue = statsSectorSelect.value;
+                const canViewAll = [ROLE_CHIEF, ROLE_ADMIN].includes(userData?.role);
+                statsSectorSelect.innerHTML = `${canViewAll ? '<option value="">Todos los sectores</option>' : ''}${sectorOptions}`;
+
+                if (canViewAll) {
+                    if (previousValue !== '') {
+                        statsSectorSelect.value = previousValue;
+                    }
+                } else if (userData?.sector_id) {
+                    statsSectorSelect.value = String(userData.sector_id);
+                    statsSectorSelect.disabled = true;
+                } else {
+                    statsSectorSelect.disabled = false;
+                }
+
+                if (canViewAll) {
+                    statsSectorSelect.disabled = false;
                 }
             }
         }
@@ -906,9 +935,20 @@
 
         async function loadStats() {
             const period = document.getElementById('statsPeriod')?.value || 30;
+            const sectorId = document.getElementById('statsSector')?.value || '';
+            const tableroTitle = document.getElementById('tableroTitle');
+            const sectorLabel = sectorId ? getSectorLabel(parseInt(sectorId)) : 'Todos los sectores';
+
+            if (tableroTitle) {
+                tableroTitle.innerText = sectorLabel;
+            }
+
             document.getElementById('chartPeriodBadge').innerText = `últimos ${period} días`;
 
-            const res = await apiFetch(`/api/procedures/stats?period=${period}`);
+            const params = new URLSearchParams({ period: String(period) });
+            if (sectorId) params.set('sector_id', sectorId);
+
+            const res = await apiFetch(`/api/procedures/stats?${params.toString()}`);
             if (!res.ok) return;
             const data = await res.json();
             const sc = data.status_counts || {};

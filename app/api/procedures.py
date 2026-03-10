@@ -108,10 +108,16 @@ def add_system_comment(db: Session, procedure_id: int, user_id: int, text: str):
 def read_procedure_stats(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    period: int = 30
+    period: int = 30,
+    sector_id: Optional[int] = None
 ):
     cutoff = datetime.utcnow() - timedelta(days=max(1, min(period, 365)))
     scoped_query = scoped_procedure_query(db, current_user)
+
+    if sector_id is not None:
+        if not can_view_all_groups(current_user) and current_user.sector_id != sector_id:
+            raise HTTPException(status_code=403, detail="Sin permiso para consultar estadísticas de otro grupo")
+        scoped_query = scoped_query.filter(Procedure.sector_id == sector_id)
 
     # Counts por estado
     status_rows = scoped_query.with_entities(Procedure.status, func.count(Procedure.id)).group_by(Procedure.status).all()
