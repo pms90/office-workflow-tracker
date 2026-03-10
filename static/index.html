@@ -10,23 +10,33 @@
 <body id="appBody">
 
     <!-- Login Section -->
-    <div id="authSection" class="flex items-center justify-center">
-        <div id="loginCard" class="auth-card">
-            <div class="auth-header">
-                <h1 id="loginLogo" class="logo-main">SEG</h1>
-                <p id="loginSubtext" class="logo-subtext">Gestion de procesos</p>
+    <div id="authSection">
+        <div class="auth-brand-panel">
+            <div class="auth-brand-inner">
+                <div class="auth-brand-mark">SEG</div>
+                <p class="auth-brand-tagline">Sistema de Gestión de Procesos</p>
+                <div class="auth-brand-rule"></div>
+                <p class="auth-brand-desc">Departamenteo Registración Catastral</p>
             </div>
-            <form id="loginForm">
-                <div class="form-group">
-                    <label id="labelUsername" class="form-label">Usuario</label>
-                    <input id="inputUsername" type="text" name="username" required placeholder="Ingrese su usuario">
+        </div>
+        <div class="auth-form-panel">
+            <div id="loginCard" class="auth-card">
+                <div class="auth-header">
+                    <h2 class="auth-card-heading">Iniciar sesión</h2>
+                    <p class="auth-card-sub">Ingresá tus credenciales para continuar</p>
                 </div>
-                <div class="form-group">
-                    <label id="labelPassword" class="form-label">Contraseña</label>
-                    <input id="inputPassword" type="password" name="password" required placeholder="Ingrese su contraseña">
-                </div>
-                <button id="btnLogin" type="submit" class="btn-arba w-full mt-4">ENTRAR</button>
-            </form>
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label id="labelUsername" class="form-label">Usuario</label>
+                        <input id="inputUsername" type="text" name="username" required placeholder="usuario" autocomplete="username">
+                    </div>
+                    <div class="form-group">
+                        <label id="labelPassword" class="form-label">Contraseña</label>
+                        <input id="inputPassword" type="password" name="password" required placeholder="••••••••" autocomplete="current-password">
+                    </div>
+                    <button id="btnLogin" type="submit" class="btn-login w-full mt-4">ENTRAR</button>
+                </form>
+            </div>
         </div>
     </div>
 
