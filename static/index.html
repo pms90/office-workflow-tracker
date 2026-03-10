@@ -341,7 +341,6 @@
                                         <th id="col-assigned-header" class="table-header hidden">Asignado</th>
                                         <th id="col-started" class="table-header text-center">Iniciado</th>
                                         <th id="col-days" class="table-header text-center">Días</th>
-                                        <th id="col-actions" class="table-header text-center">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody id="proceduresTableBody"></tbody>
@@ -355,6 +354,7 @@
                             <div class="sidebar-tabs">
                                 <button class="sidebar-tab active" id="tabBtnSeguimiento" onclick="switchSidebarTab('seguimiento')">Seguimiento</button>
                                 <button class="sidebar-tab" id="tabBtnDetalle" onclick="switchSidebarTab('detalle')">Detalle</button>
+                                <button class="sidebar-tab" id="tabBtnAccion" onclick="switchSidebarTab('accion')">ACCIÓN</button>
                             </div>
                             <span id="currentProcTitle" class="sidebar-proc-ref"></span>
                             <button id="btnCloseComments" onclick="document.getElementById('commentSection').classList.add('hidden')" style="background: none; border: none; font-size: 1.5rem; color: #b8b8b8; cursor: pointer; line-height:1;">×</button>
@@ -415,6 +415,20 @@
                                 <div class="detail-row">
                                     <span class="detail-label">Descripción</span>
                                     <span class="detail-value detail-value-desc" id="det-desc"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="panelAccion" class="hidden">
+                            <div class="action-panel">
+                                <div class="action-group">
+                                    <span class="detail-label">Acciones disponibles</span>
+                                    <div id="actionDeleteWrapper" class="action-button-wrap hidden">
+                                        <button type="button" class="sidebar-action-btn danger" onclick="deleteCurrentProcedure()">Eliminar trámite</button>
+                                    </div>
+                                    <div id="actionEmptyState" class="action-empty-state hidden">
+                                        No hay acciones disponibles para este trámite.
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -913,12 +927,11 @@
                 const assignedCol = canAssignToOthers()
                     ? `<td class="table-cell table-cell assign-cell" onclick="event.stopPropagation(); openAssignModal(${p.id}, ${p.assigned_id || 'null'}, '${(p.assigned_username || '').replace(/'/g, "&#39;")}')" title="${p.assigned_id ? 'Reasignar' : 'Asignar'} Responsable">${p.assigned_username || '<span class="assign-empty">Sin Asignar</span>'}</td>`
                     : '';
-                const deleteBtn = canAssignToOthers() ? `<button onclick="event.stopPropagation(); deleteProcedure(${p.id})" class="btn-delete" title="Eliminar Trámite"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0-1-1-2-2-2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></button>` : '';
 
                 const badge = p.unread_count > 0 ? `<span class="notification-badge">${p.unread_count}</span>` : '';
 
                 tbody.innerHTML += `
-                    <tr class="hover-row" onclick="openComments(${p.id}, '${p.title}')">
+                    <tr class="hover-row ${currentProcId === p.id ? 'is-selected' : ''}" onclick="openComments(${p.id}, '${p.title}')">
                         <td class="table-cell table-cell-title">
                             ${p.title} ${badge}${(p.partido || p.partida) ? `<span class="proc-partida-tag">${p.partido ?? '?'}-${p.partida != null ? String(p.partida).padStart(6,'0') : '?'}</span>` : ''}
                         </td>
@@ -939,11 +952,6 @@
                         ${assignedCol}
                         <td class="table-cell text-center table-cell-date">${new Date(p.created_at).toLocaleDateString()}</td>
                         <td class="table-cell text-center">${Math.ceil(((p.status === 'Finalizado' && p.finished_at ? new Date(p.finished_at) : Date.now()) - new Date(p.created_at)) / 86400000)}</td>
-                        <td class="table-cell text-center">
-                            <div style="display:flex; gap:4px; justify-content:center; align-items:center;">
-                                ${deleteBtn}
-                            </div>
-                        </td>
                     </tr>`;
             });
         }
@@ -952,11 +960,20 @@
             if (!confirm('¿CONFIRMAR ELIMINACIÓN?\n\nEl trámite será borrado permanentemente del sistema.\nEsta acción es irreversible.')) return;
             const res = await apiFetch(`/api/procedures/${id}`, { method: 'DELETE' });
             if (res.ok) {
+                if (currentProcId === id) {
+                    currentProcId = null;
+                    document.getElementById('commentSection').classList.add('hidden');
+                }
                 loadProcedures();
                 refreshStatsIfVisible();
             } else {
                 alert('Error al eliminar el trámite. Verifique sus permisos.');
             }
+        }
+
+        function deleteCurrentProcedure() {
+            if (currentProcId == null || !canAssignToOthers()) return;
+            deleteProcedure(currentProcId);
         }
 
         async function openComments(id, title) {
@@ -969,6 +986,7 @@
             // Cargar ambos paneles en paralelo
             loadComments(id);
             loadDetail(id);
+            loadActionPanel(id);
             setTimeout(loadProcedures, 200);
         }
 
@@ -978,8 +996,21 @@
             currentSidebarTab = tab;
             document.getElementById('panelSeguimiento').classList.toggle('hidden', tab !== 'seguimiento');
             document.getElementById('panelDetalle').classList.toggle('hidden', tab !== 'detalle');
+            document.getElementById('panelAccion').classList.toggle('hidden', tab !== 'accion');
             document.getElementById('tabBtnSeguimiento').classList.toggle('active', tab === 'seguimiento');
             document.getElementById('tabBtnDetalle').classList.toggle('active', tab === 'detalle');
+            document.getElementById('tabBtnAccion').classList.toggle('active', tab === 'accion');
+        }
+
+        function loadActionPanel(id) {
+            const procedure = allProcedures.find(item => item.id === id);
+            const deleteWrapper = document.getElementById('actionDeleteWrapper');
+            const emptyState = document.getElementById('actionEmptyState');
+            if (!deleteWrapper || !emptyState) return;
+
+            const canDelete = !!procedure && canAssignToOthers();
+            deleteWrapper.classList.toggle('hidden', !canDelete);
+            emptyState.classList.toggle('hidden', canDelete);
         }
 
         async function loadComments(id) {
