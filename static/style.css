@@ -979,12 +979,32 @@ thead {
     text-align: left;
 }
 
+.table-header-checkbox {
+    width: 44px;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+}
+
 .text-center { text-align: center; }
 
 .table-cell {
     padding: 5px 5px;
     border-bottom: 1px solid #e9e9e9;
     border-left: 1px solid #f1f1f1;
+}
+
+.table-cell-checkbox {
+    width: 44px;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    border-left: none;
+}
+
+.table-select-checkbox {
+    width: 16px;
+    height: 16px;
+    accent-color: #7b7b7b;
+    cursor: pointer;
 }
 
 .table-cell-bold {
@@ -1149,6 +1169,14 @@ thead {
     background-color: rgba(226, 232, 240, 0.9);
 }
 
+.hover-row.is-checked {
+    background-color: rgba(236, 236, 236, 0.85);
+}
+
+.hover-row.is-checked:hover {
+    background-color: rgba(231, 231, 231, 0.95);
+}
+
 .divide-y > * + * {
     border-top-width: 1px;
     border-top-color: #f8fafc;
@@ -1266,6 +1294,13 @@ thead {
     display: flex;
     flex-direction: column;
     gap: 0.9rem;
+}
+
+.action-selection-summary {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #4b5563;
+    padding: 0.1rem 0 0.2rem;
 }
 
 .action-button-wrap {

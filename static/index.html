@@ -335,6 +335,9 @@
                             <table id="proceduresTable">
                                 <thead id="proceduresTableHeader">
                                     <tr>
+                                        <th id="col-select" class="table-header text-center table-header-checkbox">
+                                            <input id="selectAllProcedures" type="checkbox" class="table-select-checkbox" onclick="toggleSelectAllProcedures(event)">
+                                        </th>
                                         <th id="col-ref" class="table-header">Ref</th>
                                         <th id="col-priority" class="table-header text-center">Prioridad</th>
                                         <th id="col-status" class="table-header text-center">Estado</th>
@@ -423,8 +426,12 @@
                             <div class="action-panel">
                                 <div class="action-group">
                                     <span class="detail-label">Acciones disponibles</span>
+                                    <div id="actionSelectionSummary" class="action-selection-summary hidden"></div>
+                                    <div id="actionAssignWrapper" class="action-button-wrap hidden">
+                                        <button id="assignActionButton" type="button" class="sidebar-action-btn" onclick="openAssignForSelection()">Asignar responsable</button>
+                                    </div>
                                     <div id="actionDeleteWrapper" class="action-button-wrap hidden">
-                                        <button type="button" class="sidebar-action-btn danger" onclick="deleteCurrentProcedure()">Eliminar trámite</button>
+                                        <button id="deleteActionButton" type="button" class="sidebar-action-btn danger" onclick="deleteCurrentProcedure()">Eliminar trámite</button>
                                     </div>
                                     <div id="actionEmptyState" class="action-empty-state hidden">
                                         No hay acciones disponibles para este trámite.
@@ -442,6 +449,8 @@
         let userData = null, currentProcId = null, allProcedures = [], filteredProcedures = [], workersList = [], assigningProcId = null, assignSelectedId = null;
         let dailyChart = null, statusChart = null, newFormAssignedId = null;
         let adminUsers = [], adminSectors = [], editingAdminUserId = null, editingAdminSectorId = null;
+        const selectedProcedureIds = new Set();
+        let assigningProcedureIds = [];
 
         const ROLE_GESTOR = 0;
         const ROLE_SECTOR_MANAGER = 1;
@@ -927,11 +936,15 @@
                 const assignedCol = canAssignToOthers()
                     ? `<td class="table-cell table-cell assign-cell" onclick="event.stopPropagation(); openAssignModal(${p.id}, ${p.assigned_id || 'null'}, '${(p.assigned_username || '').replace(/'/g, "&#39;")}')" title="${p.assigned_id ? 'Reasignar' : 'Asignar'} Responsable">${p.assigned_username || '<span class="assign-empty">Sin Asignar</span>'}</td>`
                     : '';
+                const isChecked = selectedProcedureIds.has(p.id);
 
                 const badge = p.unread_count > 0 ? `<span class="notification-badge">${p.unread_count}</span>` : '';
 
                 tbody.innerHTML += `
-                    <tr class="hover-row ${currentProcId === p.id ? 'is-selected' : ''}" onclick="openComments(${p.id}, '${p.title}')">
+                    <tr class="hover-row ${currentProcId === p.id ? 'is-selected' : ''} ${isChecked ? 'is-checked' : ''}" onclick="openComments(${p.id}, '${p.title}')">
+                        <td class="table-cell table-cell-checkbox text-center" onclick="event.stopPropagation()">
+                            <input type="checkbox" class="table-select-checkbox" ${isChecked ? 'checked' : ''} onclick="toggleProcedureSelection(event, ${p.id})">
+                        </td>
                         <td class="table-cell table-cell-title">
                             ${p.title} ${badge}${(p.partido || p.partida) ? `<span class="proc-partida-tag">${p.partido ?? '?'}-${p.partida != null ? String(p.partida).padStart(6,'0') : '?'}</span>` : ''}
                         </td>
@@ -954,6 +967,60 @@
                         <td class="table-cell text-center">${Math.ceil(((p.status === 'Finalizado' && p.finished_at ? new Date(p.finished_at) : Date.now()) - new Date(p.created_at)) / 86400000)}</td>
                     </tr>`;
             });
+
+            syncProcedureSelectionState();
+        }
+
+        function toggleProcedureSelection(event, id) {
+            event.stopPropagation();
+            if (selectedProcedureIds.has(id)) {
+                selectedProcedureIds.delete(id);
+            } else {
+                selectedProcedureIds.add(id);
+            }
+            syncProcedureSelectionState(true);
+            renderProcedures(filteredProcedures);
+        }
+
+        function toggleSelectAllProcedures(event) {
+            event.stopPropagation();
+            const shouldSelectAll = event.target.checked;
+
+            filteredProcedures.forEach(proc => {
+                if (shouldSelectAll) {
+                    selectedProcedureIds.add(proc.id);
+                } else {
+                    selectedProcedureIds.delete(proc.id);
+                }
+            });
+
+            syncProcedureSelectionState(true);
+            renderProcedures(filteredProcedures);
+        }
+
+        function syncProcedureSelectionState(shouldOpenActionTab = false) {
+            const selectAllCheckbox = document.getElementById('selectAllProcedures');
+            const visibleIds = filteredProcedures.map(proc => proc.id);
+            const selectedVisibleCount = visibleIds.filter(id => selectedProcedureIds.has(id)).length;
+            const hasVisibleRows = visibleIds.length > 0;
+
+            if (selectAllCheckbox) {
+                selectAllCheckbox.checked = hasVisibleRows && selectedVisibleCount === visibleIds.length;
+                selectAllCheckbox.indeterminate = selectedVisibleCount > 0 && selectedVisibleCount < visibleIds.length;
+            }
+
+            if (selectedProcedureIds.size > 0) {
+                document.getElementById('commentSection').classList.remove('hidden');
+                document.getElementById('currentProcTitle').innerText = `${selectedProcedureIds.size} seleccionado${selectedProcedureIds.size !== 1 ? 's' : ''}`;
+                loadActionPanel(currentProcId);
+                if (shouldOpenActionTab) {
+                    switchSidebarTab('accion');
+                }
+            } else if (currentProcId != null) {
+                const currentProcedure = allProcedures.find(item => item.id === currentProcId);
+                document.getElementById('currentProcTitle').innerText = currentProcedure ? '#' + currentProcedure.title : '';
+                loadActionPanel(currentProcId);
+            }
         }
 
         async function deleteProcedure(id) {
@@ -971,14 +1038,55 @@
             }
         }
 
+        async function deleteSelectedProcedures() {
+            const ids = Array.from(selectedProcedureIds);
+            if (ids.length === 0 || !canAssignToOthers()) return;
+            if (!confirm(`¿CONFIRMAR ELIMINACIÓN?\n\nSe eliminarán ${ids.length} trámite${ids.length !== 1 ? 's' : ''} de forma permanente.\nEsta acción es irreversible.`)) return;
+
+            const results = await Promise.all(ids.map(async (id) => {
+                const res = await apiFetch(`/api/procedures/${id}`, { method: 'DELETE' });
+                return { id, ok: res.ok };
+            }));
+
+            const failed = results.filter(result => !result.ok);
+            if (failed.length > 0) {
+                alert(`No se pudieron eliminar ${failed.length} trámite${failed.length !== 1 ? 's' : ''}. Verifique sus permisos.`);
+            }
+
+            results.filter(result => result.ok).forEach(result => selectedProcedureIds.delete(result.id));
+
+            const deletedIds = new Set(results.filter(result => result.ok).map(result => result.id));
+
+            if (currentProcId != null && deletedIds.has(currentProcId)) {
+                currentProcId = null;
+            }
+
+            await loadProcedures();
+            refreshStatsIfVisible();
+
+            if (selectedProcedureIds.size > 0 || currentProcId != null) {
+                syncProcedureSelectionState(selectedProcedureIds.size > 0);
+            } else {
+                document.getElementById('currentProcTitle').innerText = '';
+                document.getElementById('commentSection').classList.add('hidden');
+            }
+        }
+
         function deleteCurrentProcedure() {
-            if (currentProcId == null || !canAssignToOthers()) return;
+            if (!canAssignToOthers()) return;
+            if (selectedProcedureIds.size > 0) {
+                deleteSelectedProcedures();
+                return;
+            }
+            if (currentProcId == null) return;
             deleteProcedure(currentProcId);
         }
 
         async function openComments(id, title) {
             currentProcId = id;
-            document.getElementById('currentProcTitle').innerText = '#' + title;
+            if (selectedProcedureIds.size === 0) {
+                document.getElementById('currentProcTitle').innerText = '#' + title;
+            }
             document.getElementById('commentSection').classList.remove('hidden');
 
             await apiFetch(`/api/procedures/${id}/read`, { method: 'POST' });
@@ -1004,13 +1112,44 @@
 
         function loadActionPanel(id) {
             const procedure = allProcedures.find(item => item.id === id);
+            const assignWrapper = document.getElementById('actionAssignWrapper');
             const deleteWrapper = document.getElementById('actionDeleteWrapper');
             const emptyState = document.getElementById('actionEmptyState');
-            if (!deleteWrapper || !emptyState) return;
+            const selectionSummary = document.getElementById('actionSelectionSummary');
+            const assignButton = document.getElementById('assignActionButton');
+            const deleteButton = document.getElementById('deleteActionButton');
+            if (!assignWrapper || !deleteWrapper || !emptyState) return;
 
-            const canDelete = !!procedure && canAssignToOthers();
+            const selectedCount = selectedProcedureIds.size;
+            const canAssignSelection = selectedCount > 0 && canAssignToOthers();
+            const canDeleteSelection = selectedCount > 0 && canAssignToOthers();
+            const canDeleteCurrent = selectedCount === 0 && !!procedure && canAssignToOthers();
+            const canDelete = canDeleteSelection || canDeleteCurrent;
+
+            if (selectionSummary) {
+                selectionSummary.classList.toggle('hidden', selectedCount === 0);
+                if (selectedCount > 0) {
+                    selectionSummary.innerText = `${selectedCount} trámite${selectedCount !== 1 ? 's' : ''} seleccionado${selectedCount !== 1 ? 's' : ''}`;
+                } else {
+                    selectionSummary.innerText = '';
+                }
+            }
+
+            if (assignButton) {
+                assignButton.innerText = selectedCount > 0
+                    ? `Asignar ${selectedCount} trámite${selectedCount !== 1 ? 's' : ''}`
+                    : 'Asignar responsable';
+            }
+
+            if (deleteButton) {
+                deleteButton.innerText = selectedCount > 0
+                    ? `Eliminar ${selectedCount} trámite${selectedCount !== 1 ? 's' : ''}`
+                    : 'Eliminar trámite';
+            }
+
+            assignWrapper.classList.toggle('hidden', !canAssignSelection);
             deleteWrapper.classList.toggle('hidden', !canDelete);
-            emptyState.classList.toggle('hidden', canDelete);
+            emptyState.classList.toggle('hidden', canAssignSelection || canDelete);
         }
 
         async function loadComments(id) {
@@ -1083,12 +1222,27 @@
         }
 
         function openAssignModal(procId, currentAssignedId, currentAssignedName) {
+            assigningProcedureIds = procId != null ? [procId] : [];
             assigningProcId = procId;
             assignSelectedId = currentAssignedId || null;
             const subtitle = currentAssignedId
                 ? `Actualmente asignado a: ${currentAssignedName}`
                 : 'Sin asignar actualmente.';
             document.getElementById('assignModalSubtitle').innerText = subtitle;
+            document.getElementById('assignSearchInput').value = '';
+            renderAssignUserList('', assignSelectedId);
+            document.getElementById('assignModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('assignSearchInput').focus(), 50);
+        }
+
+        function openAssignForSelection() {
+            const ids = Array.from(selectedProcedureIds);
+            if (ids.length === 0 || !canAssignToOthers()) return;
+
+            assigningProcedureIds = ids;
+            assigningProcId = null;
+            assignSelectedId = null;
+            document.getElementById('assignModalSubtitle').innerText = `Se asignarán ${ids.length} trámite${ids.length !== 1 ? 's' : ''} al responsable seleccionado.`;
             document.getElementById('assignSearchInput').value = '';
             renderAssignUserList('', assignSelectedId);
             document.getElementById('assignModal').classList.remove('hidden');
@@ -1119,16 +1273,37 @@
         function closeAssignModal() {
             document.getElementById('assignModal').classList.add('hidden');
             assigningProcId = null;
+            assigningProcedureIds = [];
         }
 
         async function confirmAssign() {
-            await apiFetch(`/api/procedures/${assigningProcId}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ assigned_id: assignSelectedId })
-            });
+            const targetIds = assigningProcedureIds.length > 0
+                ? assigningProcedureIds
+                : (assigningProcId != null ? [assigningProcId] : []);
+
+            if (targetIds.length === 0) {
+                closeAssignModal();
+                return;
+            }
+
+            const results = await Promise.all(targetIds.map(async (id) => {
+                const res = await apiFetch(`/api/procedures/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ assigned_id: assignSelectedId })
+                });
+                return { id, ok: res.ok };
+            }));
+
+            const failed = results.filter(result => !result.ok);
             closeAssignModal();
-            loadProcedures();
+
+            if (failed.length > 0) {
+                alert(`No se pudieron asignar ${failed.length} trámite${failed.length !== 1 ? 's' : ''}. Verifique sus permisos.`);
+            }
+
+            await loadProcedures();
+            loadActionPanel(currentProcId);
         }
 
         document.getElementById('createProcedureForm').addEventListener('submit', async (e) => {
