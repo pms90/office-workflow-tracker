@@ -43,6 +43,7 @@
                         <li id="nav-monitor" onclick="switchTab('monitor')" class="nav-item">Tramites</li>
                         <li id="nav-assign" onclick="switchTab('assign')" class="nav-item hidden">Nuevo Trámite</li>
                         <li id="nav-stats" onclick="switchTab('stats')" class="nav-item hidden">Tablero</li>
+                        <li id="nav-admin" onclick="switchTab('admin')" class="nav-item hidden">Gestión</li>
                     </ul>
                 </div>
                 <div id="navUserActions" class="user-info-section">
@@ -191,6 +192,118 @@
                 </div>
             </section>
 
+            <section id="tab-admin" class="hidden animate-in fade-in">
+                <div class="admin-view">
+                    <div class="admin-summary-grid">
+                        <div class="admin-summary-card">
+                            <span class="admin-summary-label">Usuarios</span>
+                            <span class="admin-summary-value" id="adminUsersCount">0</span>
+                        </div>
+                        <div class="admin-summary-card">
+                            <span class="admin-summary-label">Grupos</span>
+                            <span class="admin-summary-value" id="adminGroupsCount">0</span>
+                        </div>
+                        <div class="admin-summary-card">
+                            <span class="admin-summary-label">Jefes</span>
+                            <span class="admin-summary-value" id="adminChiefCount">0</span>
+                        </div>
+                        <div class="admin-summary-card">
+                            <span class="admin-summary-label">Encargados de Sector</span>
+                            <span class="admin-summary-value" id="adminManagerCount">0</span>
+                        </div>
+                        <div class="admin-summary-card">
+                            <span class="admin-summary-label">Gestores</span>
+                            <span class="admin-summary-value" id="adminWorkerCount">0</span>
+                        </div>
+                        <div class="admin-summary-card">
+                            <span class="admin-summary-label">Admins</span>
+                            <span class="admin-summary-value" id="adminAdminCount">0</span>
+                        </div>
+                    </div>
+
+                    <div class="admin-layout">
+                        <div class="admin-card">
+                            <div class="admin-card-header">
+                                <div>
+                                    <h2 class="admin-card-title">Grupos</h2>
+                                    <p class="admin-card-subtitle">Crear, renombrar y eliminar grupos.</p>
+                                </div>
+                            </div>
+
+                            <form id="adminSectorForm" class="admin-form" autocomplete="off">
+                                <input type="hidden" id="adminSectorId">
+                                <div class="admin-form-row">
+                                    <div class="new-form-group">
+                                        <label class="form-label">Nombre del grupo</label>
+                                        <input id="adminSectorName" type="text" required placeholder="Ej. Mesa de entrada">
+                                    </div>
+                                </div>
+                                <div class="admin-actions-row">
+                                    <button id="adminSectorCancel" type="button" class="btn-modal-cancel hidden" onclick="resetAdminSectorForm()">Cancelar</button>
+                                    <button type="submit" class="btn-arba">Guardar Grupo</button>
+                                </div>
+                            </form>
+
+                            <div id="adminSectorList" class="admin-list"></div>
+                        </div>
+
+                        <div class="admin-card admin-card-wide">
+                            <div class="admin-card-header">
+                                <div>
+                                    <h2 class="admin-card-title">Usuarios</h2>
+                                    <p class="admin-card-subtitle">Alta, edición y baja de usuarios.</p>
+                                </div>
+                            </div>
+
+                            <form id="adminUserForm" class="admin-form" autocomplete="off">
+                                <input type="hidden" id="adminUserId">
+                                <div class="admin-form-grid">
+                                    <div class="new-form-group">
+                                        <label class="form-label">Usuario</label>
+                                        <input id="adminUsername" type="text" required placeholder="Nombre de usuario">
+                                    </div>
+                                    <div class="new-form-group">
+                                        <label class="form-label">Contraseña</label>
+                                        <input id="adminPassword" type="password" placeholder="Obligatoria al crear, opcional al editar">
+                                    </div>
+                                    <div class="new-form-group">
+                                        <label class="form-label">Rol</label>
+                                        <select id="adminUserRole" required>
+                                            <option value="0">Gestor</option>
+                                            <option value="1">Encargado de Sector</option>
+                                            <option value="2">Jefe</option>
+                                            <option value="3">Admin</option>
+                                        </select>
+                                    </div>
+                                    <div class="new-form-group">
+                                        <label class="form-label">Grupo</label>
+                                        <select id="adminUserSector"></select>
+                                    </div>
+                                </div>
+                                <div class="admin-actions-row">
+                                    <button id="adminUserCancel" type="button" class="btn-modal-cancel hidden" onclick="resetAdminUserForm()">Cancelar</button>
+                                    <button type="submit" class="btn-arba">Guardar Usuario</button>
+                                </div>
+                            </form>
+
+                            <div class="admin-table-wrap">
+                                <table class="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="table-header">Usuario</th>
+                                            <th class="table-header">Rol</th>
+                                            <th class="table-header">Grupo</th>
+                                            <th class="table-header text-center">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adminUsersTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Tab: Monitor (Table View) -->
             <section id="tab-monitor" class="animate-in fade-in" style="height: calc(100vh - 4rem); display: flex; flex-direction: column; overflow: hidden;">
 
@@ -314,6 +427,244 @@
     <script>
         let userData = null, currentProcId = null, allProcedures = [], filteredProcedures = [], workersList = [], assigningProcId = null, assignSelectedId = null;
         let dailyChart = null, statusChart = null, newFormAssignedId = null;
+        let adminUsers = [], adminSectors = [], editingAdminUserId = null, editingAdminSectorId = null;
+
+        const ROLE_GESTOR = 0;
+        const ROLE_SECTOR_MANAGER = 1;
+        const ROLE_CHIEF = 2;
+        const ROLE_ADMIN = 3;
+
+        function isGestorRole(role) {
+            return role === ROLE_GESTOR;
+        }
+
+        function isAdminRole(role) {
+            return role === ROLE_ADMIN;
+        }
+
+        function canAssignToOthers(role = userData?.role) {
+            return [ROLE_SECTOR_MANAGER, ROLE_CHIEF, ROLE_ADMIN].includes(role);
+        }
+
+        function canSetHighPriority(role = userData?.role) {
+            return [ROLE_CHIEF, ROLE_ADMIN].includes(role);
+        }
+
+        function refreshStatsIfVisible() {
+            const statsTab = document.getElementById('tab-stats');
+            if (statsTab && !statsTab.classList.contains('hidden')) {
+                loadStats();
+            }
+        }
+
+        function getRoleLabel(role) {
+            return ['Gestor', 'Encargado de Sector', 'Jefe', 'Admin'][role] || 'Desconocido';
+        }
+
+        function canManageUsers() {
+            return isAdminRole(userData?.role);
+        }
+
+        function renderSectorSelectOptions() {
+            const createSelect = document.getElementById('selectSector');
+            const adminSelect = document.getElementById('adminUserSector');
+            const sectorOptions = adminSectors.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+            if (createSelect) {
+                const previousValue = createSelect.value;
+                createSelect.innerHTML = sectorOptions;
+                if (previousValue) createSelect.value = previousValue;
+                if (!createSelect.value && adminSectors.length > 0) {
+                    createSelect.value = String(adminSectors[0].id);
+                }
+                if (isSelfAssignedCreator() && userData?.sector_id) {
+                    createSelect.value = String(userData.sector_id);
+                }
+            }
+
+            if (adminSelect) {
+                const previousValue = adminSelect.value;
+                adminSelect.innerHTML = `<option value="">Sin grupo</option>${sectorOptions}`;
+                if (previousValue !== '') adminSelect.value = previousValue;
+            }
+        }
+
+        function updateAdminSummary() {
+            const usersCount = adminUsers.length;
+            const groupsCount = adminSectors.length;
+            document.getElementById('adminUsersCount').innerText = usersCount;
+            document.getElementById('adminGroupsCount').innerText = groupsCount;
+            document.getElementById('adminChiefCount').innerText = adminUsers.filter(u => u.role === ROLE_CHIEF).length;
+            document.getElementById('adminManagerCount').innerText = adminUsers.filter(u => u.role === ROLE_SECTOR_MANAGER).length;
+            document.getElementById('adminWorkerCount').innerText = adminUsers.filter(u => u.role === ROLE_GESTOR).length;
+            document.getElementById('adminAdminCount').innerText = adminUsers.filter(u => u.role === ROLE_ADMIN).length;
+        }
+
+        function renderAdminUsers() {
+            const tbody = document.getElementById('adminUsersTableBody');
+            if (!tbody) return;
+
+            if (adminUsers.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="admin-empty-state">No hay usuarios cargados.</td></tr>`;
+                updateAdminSummary();
+                return;
+            }
+
+            tbody.innerHTML = adminUsers.map(user => `
+                <tr>
+                    <td class="table-cell admin-table-cell-strong">${user.username}</td>
+                    <td class="table-cell">${getRoleLabel(user.role)}</td>
+                    <td class="table-cell">${user.sector_name || 'Sin grupo'}</td>
+                    <td class="table-cell text-center">
+                        <div class="admin-inline-actions">
+                            <button type="button" class="admin-action-btn" onclick="startEditAdminUser(${user.id})">Editar</button>
+                            <button type="button" class="admin-action-btn danger" onclick="deleteAdminUser(${user.id})">Eliminar</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+
+            updateAdminSummary();
+        }
+
+        function renderAdminSectors() {
+            const list = document.getElementById('adminSectorList');
+            if (!list) return;
+
+            if (adminSectors.length === 0) {
+                list.innerHTML = `<div class="admin-empty-block">No hay grupos cargados.</div>`;
+                updateAdminSummary();
+                return;
+            }
+
+            list.innerHTML = adminSectors.map(sector => `
+                <div class="admin-list-item">
+                    <div>
+                        <div class="admin-list-title">${sector.name}</div>
+                        <div class="admin-list-subtitle">Grupo #${sector.id}</div>
+                    </div>
+                    <div class="admin-inline-actions">
+                        <button type="button" class="admin-action-btn" onclick="startEditAdminSector(${sector.id})">Editar</button>
+                        <button type="button" class="admin-action-btn danger" onclick="deleteAdminSector(${sector.id})">Eliminar</button>
+                    </div>
+                </div>
+            `).join('');
+
+            updateAdminSummary();
+        }
+
+        async function loadSectors() {
+            const res = await apiFetch('/api/auth/sectors');
+            if (!res.ok) return;
+            adminSectors = await res.json();
+            renderSectorSelectOptions();
+            renderAdminSectors();
+        }
+
+        async function loadAdminUsers() {
+            const res = await apiFetch('/api/auth/users');
+            if (!res.ok) return;
+            const users = await res.json();
+            workersList = users;
+            adminUsers = users;
+            renderNewAssignList('');
+            renderAdminUsers();
+        }
+
+        async function loadAdminData() {
+            await Promise.all([loadSectors(), loadAdminUsers()]);
+        }
+
+        function resetAdminUserForm() {
+            editingAdminUserId = null;
+            document.getElementById('adminUserId').value = '';
+            document.getElementById('adminUserForm').reset();
+            document.getElementById('adminUserRole').value = '0';
+            document.getElementById('adminUserSector').value = '';
+            document.getElementById('adminUserCancel').classList.add('hidden');
+        }
+
+        function startEditAdminUser(userId) {
+            const user = adminUsers.find(item => item.id === userId);
+            if (!user) return;
+            editingAdminUserId = user.id;
+            document.getElementById('adminUserId').value = String(user.id);
+            document.getElementById('adminUsername').value = user.username;
+            document.getElementById('adminPassword').value = '';
+            document.getElementById('adminUserRole').value = String(user.role);
+            document.getElementById('adminUserSector').value = user.sector_id != null ? String(user.sector_id) : '';
+            document.getElementById('adminUserCancel').classList.remove('hidden');
+        }
+
+        function resetAdminSectorForm() {
+            editingAdminSectorId = null;
+            document.getElementById('adminSectorId').value = '';
+            document.getElementById('adminSectorForm').reset();
+            document.getElementById('adminSectorCancel').classList.add('hidden');
+        }
+
+        function startEditAdminSector(sectorId) {
+            const sector = adminSectors.find(item => item.id === sectorId);
+            if (!sector) return;
+            editingAdminSectorId = sector.id;
+            document.getElementById('adminSectorId').value = String(sector.id);
+            document.getElementById('adminSectorName').value = sector.name;
+            document.getElementById('adminSectorCancel').classList.remove('hidden');
+        }
+
+        async function deleteAdminUser(userId) {
+            const user = adminUsers.find(item => item.id === userId);
+            if (!user) return;
+            if (!confirm(`¿Eliminar al usuario ${user.username}?`)) return;
+            const res = await apiFetch(`/api/auth/users/${userId}`, { method: 'DELETE' });
+            if (!res.ok) {
+                const error = await res.json().catch(() => ({ detail: 'No se pudo eliminar el usuario' }));
+                return alert(error.detail || 'No se pudo eliminar el usuario');
+            }
+            if (editingAdminUserId === userId) resetAdminUserForm();
+            await loadAdminUsers();
+        }
+
+        async function deleteAdminSector(sectorId) {
+            const sector = adminSectors.find(item => item.id === sectorId);
+            if (!sector) return;
+            if (!confirm(`¿Eliminar el grupo ${sector.name}?`)) return;
+            const res = await apiFetch(`/api/auth/sectors/${sectorId}`, { method: 'DELETE' });
+            if (!res.ok) {
+                const error = await res.json().catch(() => ({ detail: 'No se pudo eliminar el grupo' }));
+                return alert(error.detail || 'No se pudo eliminar el grupo');
+            }
+            if (editingAdminSectorId === sectorId) resetAdminSectorForm();
+            await loadAdminData();
+        }
+
+        function isSelfAssignedCreator() {
+            return isGestorRole(userData?.role);
+        }
+
+        function configureCreateProcedureForm() {
+            const assignSearch = document.getElementById('newAssignSearch');
+            const sectorSelect = document.getElementById('selectSector');
+
+            if (!assignSearch || !sectorSelect || !userData) return;
+
+            if (isSelfAssignedCreator()) {
+                newFormAssignedId = userData.id;
+                assignSearch.value = userData.username;
+                assignSearch.readOnly = true;
+                assignSearch.placeholder = 'Asignado a usted';
+                if (userData.sector_id) {
+                    sectorSelect.value = String(userData.sector_id);
+                }
+                sectorSelect.disabled = true;
+                renderNewAssignList('');
+                return;
+            }
+
+            assignSearch.readOnly = false;
+            assignSearch.placeholder = 'Buscar responsable...';
+            sectorSelect.disabled = false;
+        }
 
         async function apiFetch(url, options = {}) {
             const token = localStorage.getItem('access_token');
@@ -330,7 +681,12 @@
             document.getElementById('nav-' + tabName).classList.add('nav-item-active');
             if (tabName === 'stats') loadStats();
             if (tabName === 'monitor') loadProcedures();
-            if (tabName === 'assign') { newFormAssignedId = null; renderNewAssignList(''); document.getElementById('newAssignSearch').value = ''; }
+            if (tabName === 'admin' && canManageUsers()) loadAdminData();
+            if (tabName === 'assign') {
+                newFormAssignedId = isSelfAssignedCreator() ? userData.id : null;
+                document.getElementById('newAssignSearch').value = isSelfAssignedCreator() ? userData.username : '';
+                renderNewAssignList('');
+            }
         }
 
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -345,27 +701,36 @@
             document.getElementById('authSection').classList.add('hidden');
             document.getElementById('dashboardSection').classList.remove('hidden');
             document.getElementById('userNameDisplay').innerText = userData.username;
-            const roleNames = ["Funcionario", "Encargado", "Jefe"][userData.role];
-            document.getElementById('userRoleDisplay').innerText = roleNames;
+            const roleNames = ["Gestor", "Encargado de Sector", "Jefe", "Admin"];
+            document.getElementById('userRoleDisplay').innerText = roleNames[userData.role] || 'Desconocido';
+
+            await loadSectors();
             
-            if (userData.role >= 1) {
+            if (canAssignToOthers()) {
                 document.getElementById('col-assigned-header').classList.remove('hidden');
                 document.getElementById('filterAssignedWrapper').classList.remove('hidden');
             }
+
+            document.getElementById('nav-stats').classList.remove('hidden');
+            document.getElementById('nav-assign').classList.remove('hidden');
             
-            if (userData.role === 2) { 
-                document.getElementById('nav-stats').classList.remove('hidden'); 
-                document.getElementById('nav-assign').classList.remove('hidden'); 
+            if (userData.role === ROLE_ADMIN) { 
+                document.getElementById('nav-admin').classList.remove('hidden'); 
+                await loadAdminUsers();
                 switchTab('monitor'); 
             }
-            else if (userData.role === 1) { 
-                document.getElementById('nav-assign').classList.remove('hidden'); 
+            else if (userData.role === ROLE_CHIEF) { 
+                await loadWorkerOptions();
+                switchTab('monitor'); 
+            }
+            else if (userData.role === ROLE_SECTOR_MANAGER) { 
+                await loadWorkerOptions();
                 switchTab('assign'); 
             }
             else { 
                 switchTab('monitor'); 
             }
-            if (userData.role >= 1) loadWorkerOptions();
+            configureCreateProcedureForm();
         }
 
         async function loadStats() {
@@ -448,18 +813,20 @@
         }
 
         async function loadWorkerOptions() {
-            const res = await apiFetch('/api/auth/users');
-            if (res.ok) {
-                workersList = await res.json();
-                renderNewAssignList('');
-            }
+            await loadAdminUsers();
         }
 
         function renderNewAssignList(query) {
             const list = document.getElementById('newAssignList');
             if (!list) return;
+
+            if (isSelfAssignedCreator()) {
+                list.innerHTML = `<div class="new-assign-item selected" data-id="${userData.id}">${userData.username}</div>`;
+                return;
+            }
+
             const q = (query || '').toLowerCase();
-            const filtered = workersList.filter(u => u.role === 0 && (!q || u.username.toLowerCase().includes(q)));
+            const filtered = workersList.filter(u => u.role === ROLE_GESTOR && (!q || u.username.toLowerCase().includes(q)));
             const unselClass = newFormAssignedId === null ? 'new-assign-item selected' : 'new-assign-item';
             list.innerHTML = `<div class="${unselClass}" onclick="selectNewAssignUser(this)" data-id="">(Sin asignar)</div>`;
             filtered.forEach(u => {
@@ -543,10 +910,10 @@
             procedures.forEach(p => {
                 const statusClass = { 'Pendiente': 'status-pendiente', 'En Proceso': 'status-proceso', 'Detenido': 'status-detenido', 'Finalizado': 'status-finalizado' }[p.status];
                 const priorityClass = p.priority === 'ALTA' ? 'ALTA' : 'NORMAL';
-                const assignedCol = userData.role >= 1
+                const assignedCol = canAssignToOthers()
                     ? `<td class="table-cell table-cell assign-cell" onclick="event.stopPropagation(); openAssignModal(${p.id}, ${p.assigned_id || 'null'}, '${(p.assigned_username || '').replace(/'/g, "&#39;")}')" title="${p.assigned_id ? 'Reasignar' : 'Asignar'} Responsable">${p.assigned_username || '<span class="assign-empty">Sin Asignar</span>'}</td>`
                     : '';
-                const deleteBtn = userData.role >= 1 ? `<button onclick="event.stopPropagation(); deleteProcedure(${p.id})" class="btn-delete" title="Eliminar Trámite"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0-1-1-2-2-2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></button>` : '';
+                const deleteBtn = canAssignToOthers() ? `<button onclick="event.stopPropagation(); deleteProcedure(${p.id})" class="btn-delete" title="Eliminar Trámite"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0-1-1-2-2-2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></button>` : '';
 
                 const badge = p.unread_count > 0 ? `<span class="notification-badge">${p.unread_count}</span>` : '';
 
@@ -556,7 +923,7 @@
                             ${p.title} ${badge}${(p.partido || p.partida) ? `<span class="proc-partida-tag">${p.partido ?? '?'}-${p.partida != null ? String(p.partida).padStart(6,'0') : '?'}</span>` : ''}
                         </td>
                         <td class="table-cell text-center">
-                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${userData.role !== 2 ? 'disabled' : ''} class="priority-select ${priorityClass}">
+                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${!canSetHighPriority() ? 'disabled' : ''} class="priority-select ${priorityClass}">
                                 <option value="NORMAL" ${p.priority==='NORMAL'?'selected':''}>Normal</option>
                                 <option value="ALTA" ${p.priority==='ALTA'?'selected':''}>ALTA</option>
                             </select>
@@ -586,7 +953,7 @@
             const res = await apiFetch(`/api/procedures/${id}`, { method: 'DELETE' });
             if (res.ok) {
                 loadProcedures();
-                if (userData.role === 2) loadStats();
+                refreshStatsIfVisible();
             } else {
                 alert('Error al eliminar el trámite. Verifique sus permisos.');
             }
@@ -674,12 +1041,13 @@
 
         async function updateStatus(id, status) {
             await apiFetch(`/api/procedures/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
-            if (userData && userData.role === 2) loadStats();
+            refreshStatsIfVisible();
             loadProcedures();
         }
 
         async function updatePriority(id, priority) {
             await apiFetch(`/api/procedures/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ priority }) });
+            refreshStatsIfVisible();
             loadProcedures();
         }
 
@@ -702,7 +1070,7 @@
 
         function renderAssignUserList(query, selectedId) {
             const list = document.getElementById('assignUserList');
-            const filtered = workersList.filter(u => !query || u.username.toLowerCase().includes(query));
+            const filtered = workersList.filter(u => u.role === ROLE_GESTOR && (!query || u.username.toLowerCase().includes(query)));
             const unselCls = selectedId === null ? 'assign-user-item selected' : 'assign-user-item';
             list.innerHTML = `<div class="${unselCls}" data-id="" onclick="selectAssignUser(this)">(Sin asignar)</div>`;
             filtered.forEach(u => {
@@ -740,8 +1108,8 @@
             const body = {
                 title: fd.get('title'),
                 priority: fd.get('priority'),
-                sector_id: parseInt(fd.get('sector_id')),
-                assigned_id: newFormAssignedId || null,
+                sector_id: parseInt(document.getElementById('selectSector').value),
+                assigned_id: isSelfAssignedCreator() ? userData.id : (newFormAssignedId || null),
                 partido: partidoVal ? parseInt(partidoVal) : null,
                 partida: partidaVal ? parseInt(partidaVal) : null
             };
@@ -752,6 +1120,63 @@
                 renderNewAssignList('');
                 switchTab('monitor');
             }
+        });
+
+        document.getElementById('adminUserForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('adminUsername').value.trim();
+            const password = document.getElementById('adminPassword').value;
+            const role = parseInt(document.getElementById('adminUserRole').value);
+            const sectorValue = document.getElementById('adminUserSector').value;
+            const sectorId = sectorValue === '' ? null : parseInt(sectorValue);
+
+            if (!editingAdminUserId && !password) {
+                alert('La contraseña es obligatoria al crear un usuario.');
+                return;
+            }
+
+            const body = editingAdminUserId
+                ? { username, role, sector_id: sectorId, ...(password ? { password } : {}) }
+                : { username, password, role, sector_id: sectorId };
+
+            const url = editingAdminUserId ? `/api/auth/users/${editingAdminUserId}` : '/api/auth/users';
+            const method = editingAdminUserId ? 'PATCH' : 'POST';
+            const res = await apiFetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            if (!res.ok) {
+                const error = await res.json().catch(() => ({ detail: 'No se pudo guardar el usuario' }));
+                alert(error.detail || 'No se pudo guardar el usuario');
+                return;
+            }
+
+            resetAdminUserForm();
+            await loadAdminUsers();
+        });
+
+        document.getElementById('adminSectorForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('adminSectorName').value.trim();
+            const url = editingAdminSectorId ? `/api/auth/sectors/${editingAdminSectorId}` : '/api/auth/sectors';
+            const method = editingAdminSectorId ? 'PATCH' : 'POST';
+            const res = await apiFetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name })
+            });
+
+            if (!res.ok) {
+                const error = await res.json().catch(() => ({ detail: 'No se pudo guardar el grupo' }));
+                alert(error.detail || 'No se pudo guardar el grupo');
+                return;
+            }
+
+            resetAdminSectorForm();
+            await loadAdminData();
+            configureCreateProcedureForm();
         });
 
         function logout() { localStorage.clear(); window.location.reload(); }

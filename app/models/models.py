@@ -11,9 +11,10 @@ class Base(DeclarativeBase):
 
 
 class Role(int, PyEnum):
-    WORKER = 0
-    MANAGER = 1
-    BOSS = 2
+    GESTOR = 0
+    SECTOR_MANAGER = 1
+    CHIEF = 2
+    ADMIN = 3
 
 
 class ProcedureStatus(str, PyEnum):
@@ -41,7 +42,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255))
-    role: Mapped[Role] = mapped_column(Integer, default=Role.WORKER)
+    role: Mapped[Role] = mapped_column(Integer, default=Role.GESTOR)
     sector_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sectors.id"))
     sector: Mapped[Optional["Sector"]] = relationship(back_populates="users")
     created_procedures: Mapped[List["Procedure"]] = relationship("Procedure", foreign_keys="[Procedure.creator_id]", back_populates="creator")

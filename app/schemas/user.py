@@ -11,6 +11,10 @@ class SectorCreate(SectorBase):
     pass
 
 
+class SectorUpdate(BaseModel):
+    name: str
+
+
 class Sector(SectorBase):
     id: int
     model_config = ConfigDict(from_attributes=True)
@@ -18,7 +22,7 @@ class Sector(SectorBase):
 
 class UserBase(BaseModel):
     username: str
-    role: Role = Role.WORKER
+    role: Role = Role.GESTOR
     sector_id: Optional[int] = None
 
 
@@ -27,6 +31,7 @@ class UserCreate(UserBase):
 
 
 class UserUpdate(BaseModel):
+    username: Optional[str] = None
     password: Optional[str] = None
     role: Optional[Role] = None
     sector_id: Optional[int] = None
@@ -34,4 +39,5 @@ class UserUpdate(BaseModel):
 
 class User(UserBase):
     id: int
+    sector_name: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)

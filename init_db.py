@@ -21,12 +21,12 @@ def init():
                 db.refresh(sector)
             sector_objs[name] = sector
 
-        # 2. Crear Usuario Jefe Inicial (Nivel 2)
+        # 2. Crear Usuario Administrador Inicial
         if not db.query(User).filter(User.username == "admin").first():
             admin_user = User(
                 username="admin",
                 hashed_password=get_password_hash("admin123"),
-                role=Role.BOSS
+                role=Role.ADMIN
             )
             db.add(admin_user)
             db.commit()
@@ -44,7 +44,7 @@ def init():
                 worker = User(
                     username=w_info["username"],
                     hashed_password=get_password_hash(w_info["password"]),
-                    role=Role.WORKER,
+                    role=Role.GESTOR,
                     sector_id=sector_a_id
                 )
                 db.add(worker)

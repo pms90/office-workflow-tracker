@@ -492,11 +492,216 @@ main {
     margin: 0 auto;
 }
 
+/* Admin View */
+.admin-view {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 1.5rem;
+}
+
+.admin-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.admin-summary-card {
+    background: white;
+    border: 1px solid #ececec;
+    border-radius: 0.8rem;
+    padding: 0.95rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.admin-summary-label {
+    font-size: 9px;
+    font-weight: 800;
+    color: #a0a0a0;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.admin-summary-value {
+    font-size: 1.7rem;
+    font-weight: 300;
+    color: #334155;
+}
+
+.admin-layout {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+.admin-card {
+    background: white;
+    border: 1px solid #ececec;
+    border-radius: 1rem;
+    padding: 1.2rem;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.04);
+}
+
+.admin-card-wide {
+    min-width: 0;
+}
+
+.admin-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    margin-bottom: 1rem;
+}
+
+.admin-card-title {
+    font-size: 0.95rem;
+    font-weight: 900;
+    color: #334155;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.admin-card-subtitle {
+    font-size: 0.82rem;
+    color: #94a3b8;
+    margin-top: 0.3rem;
+}
+
+.admin-form {
+    border: 1px solid #f1f1f1;
+    border-radius: 0.9rem;
+    padding: 1rem;
+    background: #fbfbfb;
+    margin-bottom: 1rem;
+}
+
+.admin-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+}
+
+.admin-form-row {
+    display: grid;
+    grid-template-columns: 1fr;
+}
+
+.admin-actions-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.admin-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.admin-list-item {
+    border: 1px solid #efefef;
+    border-radius: 0.8rem;
+    padding: 0.85rem 0.95rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    background: #fff;
+}
+
+.admin-list-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #334155;
+}
+
+.admin-list-subtitle {
+    font-size: 0.74rem;
+    color: #94a3b8;
+    margin-top: 0.2rem;
+}
+
+.admin-inline-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.admin-action-btn {
+    border: 1px solid #dcdcdc;
+    background: white;
+    color: #475569;
+    border-radius: 999px;
+    padding: 0.38rem 0.8rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.admin-action-btn:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
+.admin-action-btn.danger {
+    color: #b42318;
+    border-color: #f0c3c0;
+    background: #fff7f7;
+}
+
+.admin-action-btn.danger:hover {
+    background: #fef2f2;
+}
+
+.admin-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #efefef;
+    border-radius: 0.9rem;
+}
+
+.admin-table {
+    width: 100%;
+    min-width: 620px;
+    border-collapse: collapse;
+    background: white;
+}
+
+.admin-table-cell-strong {
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.admin-empty-state,
+.admin-empty-block {
+    padding: 1rem;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.9rem;
+}
+
 @media (max-width: 900px) {
     .charts-row { flex-direction: column; }
     .chart-card-wide { flex: unset; width: 100%; }
     .charts-row .chart-card:not(.chart-card-wide) { flex: unset; width: 100%; }
     .chart-donut-wrapper { max-width: 180px; }
+
+    .admin-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-form-grid {
+        grid-template-columns: 1fr;
+    }
 }
 /* ============================================================== */
 
@@ -752,7 +957,7 @@ thead {
 .text-center { text-align: center; }
 
 .table-cell {
-    padding: 5px 43px;
+    padding: 5px 5px;
     border-bottom: 1px solid #e9e9e9;
     border-left: 1px solid #f1f1f1;
 }
@@ -763,16 +968,11 @@ thead {
 }
 
 .table-cell-title {
-    padding: 5px 43px;
+    padding: 5px 5px;
     font-weight: 6900;
     color: #353535;
     font-size: 1rem;
     letter-spacing: -0.05em;
-}
-
-.table-cell-date {
-    /* font-size: 12px; */
-    /* color: #94a3b8; */
 }
 
 .btn-delete {

@@ -13,6 +13,70 @@ from app.api.deps import get_current_user, check_role
 router = APIRouter()
 
 
+def is_admin(user: User) -> bool:
+    return user.role == Role.ADMIN
+
+
+def is_chief(user: User) -> bool:
+    return user.role == Role.CHIEF
+
+
+def is_sector_manager(user: User) -> bool:
+    return user.role == Role.SECTOR_MANAGER
+
+
+def is_gestor(user: User) -> bool:
+    return user.role == Role.GESTOR
+
+
+def can_view_all_groups(user: User) -> bool:
+    return user.role in [Role.CHIEF, Role.ADMIN]
+
+
+def can_assign_procedures(user: User) -> bool:
+    return user.role in [Role.SECTOR_MANAGER, Role.CHIEF, Role.ADMIN]
+
+
+def can_set_high_priority(user: User) -> bool:
+    return user.role in [Role.CHIEF, Role.ADMIN]
+
+
+def scoped_procedure_query(db: Session, current_user: User):
+    query = db.query(Procedure)
+    if can_view_all_groups(current_user):
+        return query
+    if is_sector_manager(current_user):
+        return query.filter(Procedure.sector_id == current_user.sector_id)
+    return query.filter(Procedure.assigned_id == current_user.id)
+
+
+def ensure_procedure_access(current_user: User, procedure: Procedure):
+    if can_view_all_groups(current_user):
+        return
+    if is_sector_manager(current_user) and procedure.sector_id != current_user.sector_id:
+        raise HTTPException(status_code=403, detail="Sin acceso a este trámite")
+    if is_gestor(current_user) and procedure.assigned_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Sin acceso a este trámite")
+
+
+def validate_assigned_user(db: Session, current_user: User, assigned_id: Optional[int]):
+    if assigned_id is None:
+        return None
+
+    assigned_user = db.query(User).filter(User.id == assigned_id).first()
+    if not assigned_user:
+        raise HTTPException(status_code=404, detail="Usuario asignado no encontrado")
+    if assigned_user.role != Role.GESTOR:
+        raise HTTPException(status_code=400, detail="Solo se pueden asignar trámites a usuarios con rol Gestor")
+
+    if is_gestor(current_user) and assigned_user.id != current_user.id:
+        raise HTTPException(status_code=403, detail="No puedes asignar trámites a otros usuarios")
+    if is_sector_manager(current_user) and assigned_user.sector_id != current_user.sector_id:
+        raise HTTPException(status_code=403, detail="Solo puedes asignar trámites a gestores de tu grupo")
+
+    return assigned_user
+
+
 def add_system_comment(db: Session, procedure_id: int, user_id: int, text: str):
     db_comment = Comment(
         procedure_id=procedure_id,
@@ -25,13 +89,14 @@ def add_system_comment(db: Session, procedure_id: int, user_id: int, text: str):
 @router.get("/stats")
 def read_procedure_stats(
     db: Session = Depends(get_db),
-    current_user: User = Depends(check_role([Role.BOSS])),
+    current_user: User = Depends(get_current_user),
     period: int = 30
 ):
     cutoff = datetime.utcnow() - timedelta(days=max(1, min(period, 365)))
+    scoped_query = scoped_procedure_query(db, current_user)
 
     # Counts por estado
-    status_rows = db.query(Procedure.status, func.count(Procedure.id)).group_by(Procedure.status).all()
+    status_rows = scoped_query.with_entities(Procedure.status, func.count(Procedure.id)).group_by(Procedure.status).all()
     status_counts = {s.value: c for s, c in status_rows}
     total = sum(status_counts.values())
     stock = (status_counts.get("Pendiente", 0) +
@@ -39,7 +104,7 @@ def read_procedure_stats(
              status_counts.get("Detenido", 0))
 
     # Trámites iniciados por día (último período)
-    started_rows = db.query(
+    started_rows = scoped_query.with_entities(
         func.date(Procedure.created_at).label("day"),
         func.count(Procedure.id)
     ).filter(Procedure.created_at >= cutoff)\
@@ -47,7 +112,7 @@ def read_procedure_stats(
      .order_by(func.date(Procedure.created_at)).all()
 
     # Trámites finalizados por día (último período)
-    finished_rows = db.query(
+    finished_rows = scoped_query.with_entities(
         func.date(Procedure.finished_at).label("day"),
         func.count(Procedure.id)
     ).filter(
@@ -57,7 +122,7 @@ def read_procedure_stats(
      .order_by(func.date(Procedure.finished_at)).all()
 
     # Promedio de días de resolución (solo finalizados con finished_at)
-    avg_resolution = db.query(
+    avg_resolution = scoped_query.with_entities(
         func.avg(
             func.extract("epoch", Procedure.finished_at - Procedure.created_at) / 86400
         )
@@ -83,13 +148,7 @@ def read_procedures(
     skip: int = 0,
     limit: int = 100
 ):
-    query = db.query(Procedure).options(joinedload(Procedure.assigned))
-    if current_user.role == Role.BOSS:
-        pass
-    elif current_user.role == Role.MANAGER:
-        query = query.filter(Procedure.sector_id == current_user.sector_id)
-    else:
-        query = query.filter(Procedure.assigned_id == current_user.id)
+    query = scoped_procedure_query(db, current_user).options(joinedload(Procedure.assigned))
 
     procedures = query.order_by(Procedure.created_at.desc()).offset(skip).limit(limit).all()
     if not procedures:
@@ -143,10 +202,7 @@ def get_procedure_tracking(
     if not procedure:
         raise HTTPException(status_code=404, detail="Trámite no encontrado")
 
-    if current_user.role == Role.WORKER and procedure.assigned_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Sin acceso a este trámite")
-    if current_user.role == Role.MANAGER and procedure.sector_id != current_user.sector_id:
-        raise HTTPException(status_code=403, detail="Sin acceso a este trámite")
+    ensure_procedure_access(current_user, procedure)
 
     # Batch: usernames de los comentarios en 1 query
     user_ids = {c.user_id for c in procedure.comments}
@@ -186,14 +242,21 @@ def create_procedure(
     *,
     db: Session = Depends(get_db),
     procedure_in: procedure_schema.ProcedureCreate,
-    current_user: User = Depends(check_role([Role.MANAGER, Role.BOSS]))
+    current_user: User = Depends(get_current_user)
 ):
     sector_id = procedure_in.sector_id
-    if current_user.role == Role.MANAGER:
+    assigned_id = procedure_in.assigned_id
+
+    if current_user.role in [Role.GESTOR, Role.SECTOR_MANAGER]:
         sector_id = current_user.sector_id
 
+    if is_gestor(current_user):
+        assigned_id = current_user.id
+
+    validate_assigned_user(db, current_user, assigned_id)
+
     priority = procedure_in.priority
-    if priority == ProcedurePriority.ALTA and current_user.role != Role.BOSS:
+    if priority == ProcedurePriority.ALTA and not can_set_high_priority(current_user):
         priority = ProcedurePriority.NORMAL
 
     db_obj = Procedure(
@@ -201,7 +264,7 @@ def create_procedure(
         description=procedure_in.description,
         sector_id=sector_id,
         creator_id=current_user.id,
-        assigned_id=procedure_in.assigned_id,
+        assigned_id=assigned_id,
         priority=priority,
         partido=procedure_in.partido,
         partida=procedure_in.partida,
@@ -232,13 +295,12 @@ def update_procedure_status(
     procedure = db.query(Procedure).filter(Procedure.id == procedure_id).first()
     if not procedure:
         raise HTTPException(status_code=404, detail="Trámite no encontrado")
-    
-    if current_user.role == Role.WORKER and procedure.assigned_id != current_user.id:
-        raise HTTPException(status_code=403, detail="No tienes permiso para actualizar este trámite")
+
+    ensure_procedure_access(current_user, procedure)
 
     if status_in.priority and status_in.priority != procedure.priority:
-        if current_user.role != Role.BOSS:
-            raise HTTPException(status_code=403, detail="Solo el Jefe de Área puede cambiar la prioridad")
+        if not can_set_high_priority(current_user):
+            raise HTTPException(status_code=403, detail="Solo Jefe o Admin pueden cambiar la prioridad")
         
         old_p = procedure.priority
         new_p = status_in.priority
@@ -257,7 +319,11 @@ def update_procedure_status(
         elif procedure.finished_at is not None:
             procedure.finished_at = None
 
-    if 'assigned_id' in status_in.model_fields_set and status_in.assigned_id != procedure.assigned_id and current_user.role >= Role.MANAGER:
+    if 'assigned_id' in status_in.model_fields_set and status_in.assigned_id != procedure.assigned_id:
+        if not can_assign_procedures(current_user):
+            raise HTTPException(status_code=403, detail="No tienes permiso para reasignar este trámite")
+
+        validate_assigned_user(db, current_user, status_in.assigned_id)
         if status_in.assigned_id:
             assigned_user = db.query(User).filter(User.id == status_in.assigned_id).first()
             if assigned_user:
@@ -286,9 +352,8 @@ def create_comment(
     procedure = db.query(Procedure).filter(Procedure.id == procedure_id).first()
     if not procedure:
         raise HTTPException(status_code=404, detail="Trámite no encontrado")
-    
-    if current_user.role == Role.WORKER and procedure.assigned_id != current_user.id:
-        raise HTTPException(status_code=403, detail="No tienes permiso para comentar en este trámite")
+
+    ensure_procedure_access(current_user, procedure)
 
     db_comment = Comment(procedure_id=procedure_id, user_id=current_user.id, text=comment_in.text)
     db.add(db_comment)
@@ -302,11 +367,13 @@ def create_comment(
 def delete_procedure(
     procedure_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(check_role([Role.MANAGER, Role.BOSS]))
+    current_user: User = Depends(check_role([Role.SECTOR_MANAGER, Role.CHIEF, Role.ADMIN]))
 ):
     procedure = db.query(Procedure).filter(Procedure.id == procedure_id).first()
     if not procedure:
         raise HTTPException(status_code=404, detail="Trámite no encontrado")
+
+    ensure_procedure_access(current_user, procedure)
     
     db.delete(procedure)
     db.commit()

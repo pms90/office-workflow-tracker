@@ -28,6 +28,12 @@ def update():
             print("Estructura actualizada: Columna 'partida' añadida.")
         except Exception as e:
             print(f"Error al actualizar: {e}")
+        try:
+            conn.execute(text("UPDATE users SET role = 3 WHERE username = 'admin' AND role = 2"))
+            conn.commit()
+            print("Datos actualizados: el usuario 'admin' fue migrado al rol Administrador.")
+        except Exception as e:
+            print(f"Error al migrar roles: {e}")
 
 if __name__ == "__main__":
     update()
