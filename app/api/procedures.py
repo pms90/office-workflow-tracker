@@ -50,13 +50,19 @@ def scoped_procedure_query(db: Session, current_user: User):
     return query.filter(Procedure.assigned_id == current_user.id)
 
 
-def ensure_procedure_access(current_user: User, procedure: Procedure):
+def can_manage_procedure(current_user: User, procedure: Procedure) -> bool:
     if can_view_all_groups(current_user):
-        return
-    if is_sector_manager(current_user) and procedure.sector_id != current_user.sector_id:
-        raise HTTPException(status_code=403, detail="Sin acceso a este trámite")
-    if is_gestor(current_user) and procedure.assigned_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Sin acceso a este trámite")
+        return True
+    if is_sector_manager(current_user):
+        return procedure.sector_id == current_user.sector_id
+    if is_gestor(current_user):
+        return procedure.assigned_id == current_user.id
+    return False
+
+
+def ensure_procedure_action_access(current_user: User, procedure: Procedure):
+    if not can_manage_procedure(current_user, procedure):
+        raise HTTPException(status_code=403, detail="Sin permiso para actuar sobre este trámite")
 
 
 def validate_assigned_user(db: Session, current_user: User, assigned_id: Optional[int]):
@@ -148,7 +154,7 @@ def read_procedures(
     skip: int = 0,
     limit: int = 100
 ):
-    query = scoped_procedure_query(db, current_user).options(joinedload(Procedure.assigned))
+    query = db.query(Procedure).options(joinedload(Procedure.assigned))
 
     procedures = query.order_by(Procedure.created_at.desc()).offset(skip).limit(limit).all()
     if not procedures:
@@ -201,8 +207,6 @@ def get_procedure_tracking(
     procedure = db.query(Procedure).filter(Procedure.id == procedure_id).first()
     if not procedure:
         raise HTTPException(status_code=404, detail="Trámite no encontrado")
-
-    ensure_procedure_access(current_user, procedure)
 
     # Batch: usernames de los comentarios en 1 query
     user_ids = {c.user_id for c in procedure.comments}
@@ -296,7 +300,7 @@ def update_procedure_status(
     if not procedure:
         raise HTTPException(status_code=404, detail="Trámite no encontrado")
 
-    ensure_procedure_access(current_user, procedure)
+    ensure_procedure_action_access(current_user, procedure)
 
     if status_in.priority and status_in.priority != procedure.priority:
         if not can_set_high_priority(current_user):
@@ -353,7 +357,7 @@ def create_comment(
     if not procedure:
         raise HTTPException(status_code=404, detail="Trámite no encontrado")
 
-    ensure_procedure_access(current_user, procedure)
+    ensure_procedure_action_access(current_user, procedure)
 
     db_comment = Comment(procedure_id=procedure_id, user_id=current_user.id, text=comment_in.text)
     db.add(db_comment)
@@ -373,7 +377,7 @@ def delete_procedure(
     if not procedure:
         raise HTTPException(status_code=404, detail="Trámite no encontrado")
 
-    ensure_procedure_access(current_user, procedure)
+    ensure_procedure_action_access(current_user, procedure)
     
     db.delete(procedure)
     db.commit()

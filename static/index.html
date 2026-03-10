@@ -41,6 +41,7 @@
                     </div>
                     <ul id="navbarLinks" class="nav-links">
                         <li id="nav-monitor" onclick="switchTab('monitor')" class="nav-item">Tramites</li>
+                        <li id="nav-assigned" onclick="switchTab('assigned')" class="nav-item">Asignado</li>
                         <li id="nav-assign" onclick="switchTab('assign')" class="nav-item hidden">Nuevo Trámite</li>
                         <li id="nav-stats" onclick="switchTab('stats')" class="nav-item hidden">Tablero</li>
                         <li id="nav-admin" onclick="switchTab('admin')" class="nav-item hidden">Gestión</li>
@@ -458,6 +459,7 @@
         let adminUsers = [], adminSectors = [], editingAdminUserId = null, editingAdminSectorId = null;
         const selectedProcedureIds = new Set();
         let assigningProcedureIds = [];
+        let currentProcedureView = 'monitor';
 
         const ROLE_GESTOR = 0;
         const ROLE_SECTOR_MANAGER = 1;
@@ -478,6 +480,33 @@
 
         function canSetHighPriority(role = userData?.role) {
             return [ROLE_CHIEF, ROLE_ADMIN].includes(role);
+        }
+
+        function canManageProcedure(procedure) {
+            if (!procedure || !userData) return false;
+            if ([ROLE_CHIEF, ROLE_ADMIN].includes(userData.role)) return true;
+            if (userData.role === ROLE_SECTOR_MANAGER) return procedure.sector_id === userData.sector_id;
+            if (userData.role === ROLE_GESTOR) return procedure.assigned_id === userData.id;
+            return false;
+        }
+
+        function canAssignProcedure(procedure) {
+            return canAssignToOthers() && canManageProcedure(procedure);
+        }
+
+        function getSelectedProcedures() {
+            return allProcedures.filter(procedure => selectedProcedureIds.has(procedure.id));
+        }
+
+        function updateCommentFormState(procedure) {
+            const textarea = document.getElementById('newCommentText');
+            const button = document.getElementById('btnSendComment');
+            if (!textarea || !button) return;
+
+            const canComment = canManageProcedure(procedure);
+            textarea.disabled = !canComment;
+            button.disabled = !canComment;
+            textarea.placeholder = canComment ? ' Registrar nota...' : ' Sin permiso para agregar notas en este trámite';
         }
 
         function refreshStatsIfVisible() {
@@ -719,13 +748,26 @@
             return res;
         }
 
+        function resetProcedureViewState() {
+            selectedProcedureIds.clear();
+            currentProcId = null;
+            document.getElementById('currentProcTitle').innerText = '';
+            document.getElementById('commentSection').classList.add('hidden');
+            switchSidebarTab('seguimiento');
+        }
+
         function switchTab(tabName) {
+            const sectionName = tabName === 'assigned' ? 'monitor' : tabName;
             document.querySelectorAll('section[id^="tab-"]').forEach(s => s.classList.add('hidden'));
             document.querySelectorAll('#navbarLinks li').forEach(l => l.classList.remove('nav-item-active'));
-            document.getElementById('tab-' + tabName).classList.remove('hidden');
+            document.getElementById('tab-' + sectionName).classList.remove('hidden');
             document.getElementById('nav-' + tabName).classList.add('nav-item-active');
             if (tabName === 'stats') loadStats();
-            if (tabName === 'monitor') loadProcedures();
+            if (tabName === 'monitor' || tabName === 'assigned') {
+                currentProcedureView = tabName;
+                resetProcedureViewState();
+                loadProcedures();
+            }
             if (tabName === 'admin' && canManageUsers()) loadAdminData();
             if (tabName === 'assign') {
                 newFormAssignedId = isSelfAssignedCreator() ? userData.id : null;
@@ -892,7 +934,10 @@
         async function loadProcedures() {
             const res = await apiFetch('/api/procedures/');
             if (res.ok) {
-                allProcedures = await res.json();
+                const procedures = await res.json();
+                allProcedures = currentProcedureView === 'assigned'
+                    ? procedures.filter(p => p.assigned_id === userData?.id)
+                    : procedures;
                 applyFilters();
             }
         }
@@ -958,8 +1003,10 @@
             procedures.forEach(p => {
                 const statusClass = { 'Pendiente': 'status-pendiente', 'En Proceso': 'status-proceso', 'Detenido': 'status-detenido', 'Finalizado': 'status-finalizado' }[p.status];
                 const priorityClass = p.priority === 'ALTA' ? 'ALTA' : 'NORMAL';
+                const canManageCurrentProcedure = canManageProcedure(p);
+                const canAssignCurrentProcedure = canAssignProcedure(p);
                 const assignedCol = canAssignToOthers()
-                    ? `<td class="table-cell table-cell assign-cell" onclick="event.stopPropagation(); openAssignModal(${p.id}, ${p.assigned_id || 'null'}, '${(p.assigned_username || '').replace(/'/g, "&#39;")}')" title="${p.assigned_id ? 'Reasignar' : 'Asignar'} Responsable">${p.assigned_username || '<span class="assign-empty">Sin Asignar</span>'}</td>`
+                    ? `<td class="table-cell table-cell assign-cell ${canAssignCurrentProcedure ? 'assign-cell-enabled' : 'assign-cell-disabled'}" ${canAssignCurrentProcedure ? `onclick="event.stopPropagation(); openAssignModal(${p.id}, ${p.assigned_id || 'null'}, '${(p.assigned_username || '').replace(/'/g, "&#39;")}')" title="${p.assigned_id ? 'Reasignar' : 'Asignar'} Responsable"` : 'title="Sin permiso para reasignar este trámite"'}>${p.assigned_username || '<span class="assign-empty">Sin Asignar</span>'}</td>`
                     : '';
                 const isChecked = selectedProcedureIds.has(p.id);
 
@@ -974,13 +1021,13 @@
                             ${p.title} ${badge}${(p.partido || p.partida) ? `<span class="proc-partida-tag">${p.partido ?? '?'}-${p.partida != null ? String(p.partida).padStart(6,'0') : '?'}</span>` : ''}
                         </td>
                         <td class="table-cell text-center">
-                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${!canSetHighPriority() ? 'disabled' : ''} class="priority-select ${priorityClass}">
+                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${!(canManageCurrentProcedure && canSetHighPriority()) ? 'disabled' : ''} class="priority-select ${priorityClass}">
                                 <option value="NORMAL" ${p.priority==='NORMAL'?'selected':''}>Normal</option>
                                 <option value="ALTA" ${p.priority==='ALTA'?'selected':''}>ALTA</option>
                             </select>
                         </td>
                         <td class="table-cell text-center">
-                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" class="status-select ${statusClass}">
+                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" ${!canManageCurrentProcedure ? 'disabled' : ''} class="status-select ${statusClass}">
                                 <option value="Pendiente" ${p.status==='Pendiente'?'selected':''}>Pendiente</option>
                                 <option value="En Proceso" ${p.status==='En Proceso'?'selected':''}>Proceso</option>
                                 <option value="Detenido" ${p.status==='Detenido'?'selected':''}>Detenido</option>
@@ -1064,8 +1111,9 @@
         }
 
         async function deleteSelectedProcedures() {
-            const ids = Array.from(selectedProcedureIds);
-            if (ids.length === 0 || !canAssignToOthers()) return;
+            const selectedProcedures = getSelectedProcedures();
+            const ids = selectedProcedures.map(procedure => procedure.id);
+            if (ids.length === 0 || !selectedProcedures.every(canAssignProcedure)) return;
             if (!confirm(`¿CONFIRMAR ELIMINACIÓN?\n\nSe eliminarán ${ids.length} trámite${ids.length !== 1 ? 's' : ''} de forma permanente.\nEsta acción es irreversible.`)) return;
 
             const results = await Promise.all(ids.map(async (id) => {
@@ -1098,12 +1146,12 @@
         }
 
         function deleteCurrentProcedure() {
-            if (!canAssignToOthers()) return;
+            const currentProcedure = allProcedures.find(item => item.id === currentProcId);
             if (selectedProcedureIds.size > 0) {
                 deleteSelectedProcedures();
                 return;
             }
-            if (currentProcId == null) return;
+            if (currentProcId == null || !canAssignProcedure(currentProcedure)) return;
             deleteProcedure(currentProcId);
         }
 
@@ -1137,6 +1185,7 @@
 
         function loadActionPanel(id) {
             const procedure = allProcedures.find(item => item.id === id);
+            const selectedProcedures = getSelectedProcedures();
             const assignWrapper = document.getElementById('actionAssignWrapper');
             const deleteWrapper = document.getElementById('actionDeleteWrapper');
             const emptyState = document.getElementById('actionEmptyState');
@@ -1146,9 +1195,9 @@
             if (!assignWrapper || !deleteWrapper || !emptyState) return;
 
             const selectedCount = selectedProcedureIds.size;
-            const canAssignSelection = selectedCount > 0 && canAssignToOthers();
-            const canDeleteSelection = selectedCount > 0 && canAssignToOthers();
-            const canDeleteCurrent = selectedCount === 0 && !!procedure && canAssignToOthers();
+            const canAssignSelection = selectedCount > 0 && selectedProcedures.length === selectedCount && selectedProcedures.every(canAssignProcedure);
+            const canDeleteSelection = selectedCount > 0 && selectedProcedures.length === selectedCount && selectedProcedures.every(canAssignProcedure);
+            const canDeleteCurrent = selectedCount === 0 && !!procedure && canAssignProcedure(procedure);
             const canDelete = canDeleteSelection || canDeleteCurrent;
 
             if (selectionSummary) {
@@ -1196,6 +1245,8 @@
                 });
                 list.scrollTop = list.scrollHeight;
             }
+
+            updateCommentFormState(allProcedures.find(item => item.id === id));
         }
 
         async function loadDetail(id) {
@@ -1262,8 +1313,9 @@
         }
 
         function openAssignForSelection() {
-            const ids = Array.from(selectedProcedureIds);
-            if (ids.length === 0 || !canAssignToOthers()) return;
+            const selectedProcedures = getSelectedProcedures();
+            const ids = selectedProcedures.map(procedure => procedure.id);
+            if (ids.length === 0 || !selectedProcedures.every(canAssignProcedure)) return;
 
             assigningProcedureIds = ids;
             assigningProcId = null;

@@ -1122,9 +1122,17 @@ thead {
 }
 
 .assign-cell {
-    cursor: pointer;
     color: var(--text-color);
     transition: color 0.15s, background 0.15s;
+}
+
+.assign-cell-enabled {
+    cursor: pointer;
+}
+
+.assign-cell-disabled {
+    color: #9ca3af;
+    cursor: not-allowed;
 }
 
 .assign-user-list {
