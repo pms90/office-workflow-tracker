@@ -75,7 +75,7 @@ def ensure_procedure_action_access(current_user: User, procedure: Procedure):
         raise HTTPException(status_code=403, detail="Sin permiso para actuar sobre este trámite")
 
 
-def validate_assigned_user(db: Session, current_user: User, assigned_id: Optional[int]):
+def validate_assigned_user(db: Session, current_user: User, assigned_id: Optional[int], procedure_sector_id: Optional[int] = None):
     if assigned_id is None:
         return None
 
@@ -84,6 +84,8 @@ def validate_assigned_user(db: Session, current_user: User, assigned_id: Optiona
         raise HTTPException(status_code=404, detail="Usuario asignado no encontrado")
     if assigned_user.role != Role.GESTOR:
         raise HTTPException(status_code=400, detail="Solo se pueden asignar trámites a usuarios con rol Gestor")
+    if procedure_sector_id is not None and assigned_user.sector_id != procedure_sector_id:
+        raise HTTPException(status_code=400, detail="El responsable debe pertenecer al mismo grupo que el trámite")
 
     if is_gestor(current_user) and assigned_user.id != current_user.id:
         raise HTTPException(status_code=403, detail="No puedes asignar trámites a otros usuarios")
@@ -270,7 +272,7 @@ def create_procedure(
     if is_gestor(current_user):
         assigned_id = current_user.id
 
-    validate_assigned_user(db, current_user, assigned_id)
+    validate_assigned_user(db, current_user, assigned_id, sector_id)
 
     priority = procedure_in.priority
     if priority == ProcedurePriority.ALTA and not can_set_high_priority(current_user):
@@ -340,7 +342,7 @@ def update_procedure_status(
         if not can_assign_procedures(current_user):
             raise HTTPException(status_code=403, detail="No tienes permiso para reasignar este trámite")
 
-        validate_assigned_user(db, current_user, status_in.assigned_id)
+        validate_assigned_user(db, current_user, status_in.assigned_id, procedure.sector_id)
         if status_in.assigned_id:
             assigned_user = db.query(User).filter(User.id == status_in.assigned_id).first()
             if assigned_user:

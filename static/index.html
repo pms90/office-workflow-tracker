@@ -524,6 +524,68 @@
             return isAdminRole(userData?.role);
         }
 
+        function getCreateSelectedSectorId() {
+            const sectorSelect = document.getElementById('selectSector');
+            if (!sectorSelect || !sectorSelect.value) return null;
+            return parseInt(sectorSelect.value);
+        }
+
+        function getEligibleNewAssignUsers(query = '') {
+            const selectedSectorId = getCreateSelectedSectorId();
+            const q = (query || '').toLowerCase();
+            return workersList.filter(user => {
+                if (user.role !== ROLE_GESTOR) return false;
+                if (selectedSectorId != null && user.sector_id !== selectedSectorId) return false;
+                if (q && !user.username.toLowerCase().includes(q)) return false;
+                return true;
+            });
+        }
+
+        function syncNewAssignSelectionWithSector() {
+            if (isSelfAssignedCreator() || newFormAssignedId == null) return;
+            const selectedUser = workersList.find(user => user.id === newFormAssignedId);
+            const selectedSectorId = getCreateSelectedSectorId();
+            if (!selectedUser || (selectedSectorId != null && selectedUser.sector_id !== selectedSectorId)) {
+                newFormAssignedId = null;
+                const assignSearch = document.getElementById('newAssignSearch');
+                if (assignSearch) assignSearch.value = '';
+            }
+        }
+
+        function getAssignTargetProcedures() {
+            const targetIds = assigningProcedureIds.length > 0
+                ? assigningProcedureIds
+                : (assigningProcId != null ? [assigningProcId] : []);
+            return allProcedures.filter(procedure => targetIds.includes(procedure.id));
+        }
+
+        function getAssignModalSectorId() {
+            const targetProcedures = getAssignTargetProcedures();
+            if (targetProcedures.length === 0) return null;
+
+            const uniqueSectorIds = [...new Set(targetProcedures.map(procedure => procedure.sector_id))];
+            return uniqueSectorIds.length === 1 ? uniqueSectorIds[0] : null;
+        }
+
+        function hasMixedAssignModalSectors() {
+            const targetProcedures = getAssignTargetProcedures();
+            if (targetProcedures.length === 0) return false;
+            return new Set(targetProcedures.map(procedure => procedure.sector_id)).size > 1;
+        }
+
+        function getEligibleAssignUsers(query = '') {
+            const selectedSectorId = getAssignModalSectorId();
+            if (hasMixedAssignModalSectors()) return [];
+
+            const q = (query || '').toLowerCase();
+            return workersList.filter(user => {
+                if (user.role !== ROLE_GESTOR) return false;
+                if (selectedSectorId != null && user.sector_id !== selectedSectorId) return false;
+                if (q && !user.username.toLowerCase().includes(q)) return false;
+                return true;
+            });
+        }
+
         function getSectorLabel(sectorId) {
             if (sectorId == null) return 'Sin grupo';
             const sector = adminSectors.find(item => item.id === sectorId);
@@ -543,7 +605,7 @@
                 if (!createSelect.value && adminSectors.length > 0) {
                     createSelect.value = String(adminSectors[0].id);
                 }
-                if (isSelfAssignedCreator() && userData?.sector_id) {
+                if ([ROLE_GESTOR, ROLE_SECTOR_MANAGER].includes(userData?.role) && userData?.sector_id) {
                     createSelect.value = String(userData.sector_id);
                 }
             }
@@ -716,28 +778,38 @@
             return isGestorRole(userData?.role);
         }
 
+        function canOnlyCreateInOwnSector() {
+            return [ROLE_GESTOR, ROLE_SECTOR_MANAGER].includes(userData?.role);
+        }
+
         function configureCreateProcedureForm() {
             const assignSearch = document.getElementById('newAssignSearch');
             const sectorSelect = document.getElementById('selectSector');
 
             if (!assignSearch || !sectorSelect || !userData) return;
 
+            if (canOnlyCreateInOwnSector() && userData.sector_id) {
+                sectorSelect.value = String(userData.sector_id);
+                sectorSelect.disabled = true;
+            } else {
+                sectorSelect.disabled = false;
+            }
+
             if (isSelfAssignedCreator()) {
                 newFormAssignedId = userData.id;
                 assignSearch.value = userData.username;
                 assignSearch.readOnly = true;
                 assignSearch.placeholder = 'Asignado a usted';
-                if (userData.sector_id) {
-                    sectorSelect.value = String(userData.sector_id);
-                }
-                sectorSelect.disabled = true;
                 renderNewAssignList('');
                 return;
             }
 
             assignSearch.readOnly = false;
             assignSearch.placeholder = 'Buscar responsable...';
-            sectorSelect.disabled = false;
+            sectorSelect.onchange = () => {
+                syncNewAssignSelectionWithSector();
+                renderNewAssignList(assignSearch.value);
+            };
         }
 
         async function apiFetch(url, options = {}) {
@@ -815,7 +887,7 @@
                 switchTab('assign'); 
             }
             else { 
-                switchTab('assigned'); 
+                switchTab('monitor'); 
             }
             configureCreateProcedureForm();
         }
@@ -912,8 +984,7 @@
                 return;
             }
 
-            const q = (query || '').toLowerCase();
-            const filtered = workersList.filter(u => u.role === ROLE_GESTOR && (!q || u.username.toLowerCase().includes(q)));
+            const filtered = getEligibleNewAssignUsers(query);
             const unselClass = newFormAssignedId === null ? 'new-assign-item selected' : 'new-assign-item';
             list.innerHTML = `<div class="${unselClass}" onclick="selectNewAssignUser(this)" data-id="">(Sin asignar)</div>`;
             filtered.forEach(u => {
@@ -1302,10 +1373,13 @@
             assigningProcedureIds = procId != null ? [procId] : [];
             assigningProcId = procId;
             assignSelectedId = currentAssignedId || null;
+            const procedure = allProcedures.find(item => item.id === procId);
             const subtitle = currentAssignedId
                 ? `Actualmente asignado a: ${currentAssignedName}`
                 : 'Sin asignar actualmente.';
-            document.getElementById('assignModalSubtitle').innerText = subtitle;
+            document.getElementById('assignModalSubtitle').innerText = procedure
+                ? `${subtitle} Grupo: ${getSectorLabel(procedure.sector_id)}.`
+                : subtitle;
             document.getElementById('assignSearchInput').value = '';
             renderAssignUserList('', assignSelectedId);
             document.getElementById('assignModal').classList.remove('hidden');
@@ -1320,7 +1394,10 @@
             assigningProcedureIds = ids;
             assigningProcId = null;
             assignSelectedId = null;
-            document.getElementById('assignModalSubtitle').innerText = `Se asignarán ${ids.length} trámite${ids.length !== 1 ? 's' : ''} al responsable seleccionado.`;
+            const hasMixedSectors = new Set(selectedProcedures.map(procedure => procedure.sector_id)).size > 1;
+            document.getElementById('assignModalSubtitle').innerText = hasMixedSectors
+                ? `La selección incluye varios grupos. Solo puede dejar los trámites sin asignar o seleccionar trámites de un mismo grupo.`
+                : `Se asignarán ${ids.length} trámite${ids.length !== 1 ? 's' : ''} al responsable seleccionado del grupo ${getSectorLabel(selectedProcedures[0].sector_id)}.`;
             document.getElementById('assignSearchInput').value = '';
             renderAssignUserList('', assignSelectedId);
             document.getElementById('assignModal').classList.remove('hidden');
@@ -1333,9 +1410,17 @@
 
         function renderAssignUserList(query, selectedId) {
             const list = document.getElementById('assignUserList');
-            const filtered = workersList.filter(u => u.role === ROLE_GESTOR && (!query || u.username.toLowerCase().includes(query)));
+            const filtered = getEligibleAssignUsers(query);
             const unselCls = selectedId === null ? 'assign-user-item selected' : 'assign-user-item';
             list.innerHTML = `<div class="${unselCls}" data-id="" onclick="selectAssignUser(this)">(Sin asignar)</div>`;
+            if (hasMixedAssignModalSectors()) {
+                list.innerHTML += `<div class="assign-user-item" data-id="" aria-disabled="true">Seleccione trámites de un solo grupo para reasignar responsable.</div>`;
+                return;
+            }
+            if (filtered.length === 0) {
+                list.innerHTML += `<div class="assign-user-item" data-id="" aria-disabled="true">No hay gestores disponibles para el grupo seleccionado.</div>`;
+                return;
+            }
             filtered.forEach(u => {
                 const cls = u.id === selectedId ? 'assign-user-item selected' : 'assign-user-item';
                 list.innerHTML += `<div class="${cls}" data-id="${u.id}" onclick="selectAssignUser(this)">${u.username}</div>`;
