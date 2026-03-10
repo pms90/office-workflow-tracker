@@ -326,16 +326,32 @@ main {
 }
 
 /* ===================== TABLERO DE CONTROL ===================== */
+#tab-stats {
+    min-height: calc(100vh - 4rem);
+}
+
+.tablero-shell {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    min-height: calc(100vh - 4rem);
+    align-items: stretch;
+}
+
 .tablero-container {
-    max-width: 1300px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
     padding: 1.5rem 1.5rem 2rem;
+    min-width: 0;
+}
+
+.tablero-main {
+    min-width: 0;
+    max-width: 1300px;
 }
 
 .tablero-header {
     display: flex;
     align-items: flex-start;
-    justify-content: space-between;
     margin-bottom: 1.25rem;
 }
 
@@ -353,29 +369,68 @@ main {
     margin-top: 0.3rem;
 }
 
-.tablero-controls {
+.tablero-sidebar {
+    position: sticky;
+    top: 4rem;
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 0.85rem;
+    align-self: start;
+    min-height: calc(100vh - 4rem);
+    padding: 1.25rem 1rem;
+    background: linear-gradient(180deg, #ffffff 0%, #f5f5f5 100%);
+    border-right: 1px solid #e8e8e8;
+}
+
+.tablero-sidebar-card {
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid #e8e8e8;
+    border-radius: 0.9rem;
+    padding: 1rem;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+}
+
+.tablero-sidebar-eyebrow {
+    font-size: 9px;
+    font-weight: 900;
+    color: #a3a3a3;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 0.45rem;
+}
+
+.tablero-sidebar-title {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #334155;
+    margin-bottom: 0.4rem;
+}
+
+.tablero-sidebar-text {
+    font-size: 12px;
+    line-height: 1.5;
+    color: #8d99a8;
 }
 
 .tablero-period-label {
+    display: block;
     font-size: 10px;
     font-weight: 700;
     color: #94a3b8;
     text-transform: uppercase;
     letter-spacing: 0.08em;
+    margin-bottom: 0.45rem;
 }
 
 .tablero-period-select {
-    padding: 0.25rem 0.6rem;
+    padding: 0.65rem 0.8rem;
     font-size: 12px;
     border: 1px solid #e2e8f0;
     border-radius: 6px;
     background: white;
     color: #334155;
     cursor: pointer;
-    width: auto;
+    width: 100%;
     height: auto;
 }
 
@@ -444,6 +499,30 @@ main {
     display: flex;
     gap: 0.85rem;
     align-items: flex-start;
+}
+
+@media (max-width: 840px) {
+    .tablero-shell {
+        grid-template-columns: 1fr;
+        min-height: auto;
+    }
+
+    .tablero-sidebar {
+        position: static;
+        min-height: auto;
+        border-right: none;
+        border-bottom: 1px solid #e8e8e8;
+    }
+}
+
+@media (max-width: 768px) {
+    .tablero-container {
+        padding: 1rem 1rem 1.5rem;
+    }
+
+    .charts-row {
+        flex-direction: column;
+    }
 }
 
 .chart-card {

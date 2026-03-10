@@ -61,72 +61,84 @@
             
             <!-- Tab: Stats -->
             <section id="tab-stats" class="hidden animate-in fade-in">
-                <div class="tablero-container">
-
-                    <div class="tablero-header">
-                        <div>
-                            <h2 class="tablero-title">Tablero de Control</h2>
-                            <p class="tablero-subtitle" id="tableroUpdated">—</p>
+                <div class="tablero-shell">
+                    <aside class="tablero-sidebar" aria-label="Panel lateral del tablero">
+                        <div class="tablero-sidebar-card">
+                            <p class="tablero-sidebar-eyebrow">Panel lateral</p>
+                            <h3 class="tablero-sidebar-title">Filtros del tablero</h3>
+                            <p class="tablero-sidebar-text">Este espacio queda preparado para sumar controles y resúmenes adicionales.</p>
                         </div>
-                        <div class="tablero-controls">
-                            <label class="tablero-period-label">Período</label>
+
+                        <div class="tablero-sidebar-card">
+                            <label class="tablero-period-label" for="statsPeriod">Período</label>
                             <select id="statsPeriod" class="tablero-period-select" onchange="loadStats()">
                                 <option value="7">7 días</option>
                                 <option value="30" selected>30 días</option>
                                 <option value="90">90 días</option>
                             </select>
                         </div>
-                    </div>
+                    </aside>
 
-                    <div class="kpi-grid">
-                        <div class="kpi-card">
-                            <span class="kpi-label">Total registrado</span>
-                            <span class="kpi-value" id="kpi-total">—</span>
-                        </div>
-                        <div class="kpi-card kpi-pending">
-                            <span class="kpi-label">Pendientes</span>
-                            <span class="kpi-value" id="kpi-pending">—</span>
-                        </div>
-                        <div class="kpi-card kpi-progress">
-                            <span class="kpi-label">En Proceso</span>
-                            <span class="kpi-value" id="kpi-progress">—</span>
-                        </div>
-                        <div class="kpi-card kpi-stopped">
-                            <span class="kpi-label">Detenidos</span>
-                            <span class="kpi-value" id="kpi-stopped">—</span>
-                        </div>
-                        <div class="kpi-card kpi-finished">
-                            <span class="kpi-label">Finalizados</span>
-                            <span class="kpi-value" id="kpi-finished">—</span>
-                        </div>
-                        <div class="kpi-card kpi-stock">
-                            <span class="kpi-label">Stock activo</span>
-                            <span class="kpi-value" id="kpi-stock">—</span>
-                            <span class="kpi-sublabel">pend. + proc. + deten.</span>
-                        </div>
-                        <div class="kpi-card">
-                            <span class="kpi-label">Prom. resolución</span>
-                            <span class="kpi-value" id="kpi-avgdays">—</span>
-                            <span class="kpi-sublabel">días (finalizados)</span>
-                        </div>
-                    </div>
+                    <div class="tablero-container">
+                        <div class="tablero-main">
 
-                    <div class="charts-row">
-                        <div class="chart-card chart-card-wide">
-                            <p class="chart-title">
-                                Actividad diaria
-                                <span id="chartPeriodBadge" class="chart-period-badge">últimos 30 días</span>
-                            </p>
-                            <canvas id="chartDaily"></canvas>
-                        </div>
-                        <div class="chart-card">
-                            <p class="chart-title">Distribución por estado</p>
-                            <div class="chart-donut-wrapper">
-                                <canvas id="chartStatus"></canvas>
+                            <div class="tablero-header">
+                                <div>
+                                    <h2 class="tablero-title">Tablero de Control</h2>
+                                    <p class="tablero-subtitle" id="tableroUpdated">—</p>
+                                </div>
+                            </div>
+
+                            <div class="kpi-grid">
+                                <div class="kpi-card">
+                                    <span class="kpi-label">Total registrado</span>
+                                    <span class="kpi-value" id="kpi-total">—</span>
+                                </div>
+                                <div class="kpi-card kpi-pending">
+                                    <span class="kpi-label">Pendientes</span>
+                                    <span class="kpi-value" id="kpi-pending">—</span>
+                                </div>
+                                <div class="kpi-card kpi-progress">
+                                    <span class="kpi-label">En Proceso</span>
+                                    <span class="kpi-value" id="kpi-progress">—</span>
+                                </div>
+                                <div class="kpi-card kpi-stopped">
+                                    <span class="kpi-label">Detenidos</span>
+                                    <span class="kpi-value" id="kpi-stopped">—</span>
+                                </div>
+                                <div class="kpi-card kpi-finished">
+                                    <span class="kpi-label">Finalizados</span>
+                                    <span class="kpi-value" id="kpi-finished">—</span>
+                                </div>
+                                <div class="kpi-card kpi-stock">
+                                    <span class="kpi-label">Stock activo</span>
+                                    <span class="kpi-value" id="kpi-stock">—</span>
+                                    <span class="kpi-sublabel">pend. + proc. + deten.</span>
+                                </div>
+                                <div class="kpi-card">
+                                    <span class="kpi-label">Prom. resolución</span>
+                                    <span class="kpi-value" id="kpi-avgdays">—</span>
+                                    <span class="kpi-sublabel">días (finalizados)</span>
+                                </div>
+                            </div>
+
+                            <div class="charts-row">
+                                <div class="chart-card chart-card-wide">
+                                    <p class="chart-title">
+                                        Actividad diaria
+                                        <span id="chartPeriodBadge" class="chart-period-badge">últimos 30 días</span>
+                                    </p>
+                                    <canvas id="chartDaily"></canvas>
+                                </div>
+                                <div class="chart-card">
+                                    <p class="chart-title">Distribución por estado</p>
+                                    <div class="chart-donut-wrapper">
+                                        <canvas id="chartStatus"></canvas>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
-
                 </div>
             </section>
 
