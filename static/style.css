@@ -538,6 +538,11 @@ main {
     min-width: 0;
 }
 
+.chart-card-full {
+    width: 100%;
+    margin-top: 0.85rem;
+}
+
 .charts-row .chart-card:not(.chart-card-wide) {
     flex: 1.1;
     min-width: 200px;

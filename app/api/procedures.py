@@ -111,7 +111,10 @@ def read_procedure_stats(
     period: int = 30,
     sector_id: Optional[int] = None
 ):
-    cutoff = datetime.utcnow() - timedelta(days=max(1, min(period, 365)))
+    day_count = max(1, min(period, 365))
+    today = datetime.utcnow().date()
+    start_day = today - timedelta(days=day_count - 1)
+    cutoff = datetime.combine(start_day, datetime.min.time())
     scoped_query = scoped_procedure_query(db, current_user)
 
     if sector_id is not None:
@@ -145,6 +148,25 @@ def read_procedure_stats(
     ).group_by(func.date(Procedure.finished_at))\
      .order_by(func.date(Procedure.finished_at)).all()
 
+    stock_rows = scoped_query.with_entities(
+        Procedure.created_at,
+        Procedure.finished_at
+    ).filter(
+        Procedure.created_at <= datetime.combine(today, datetime.max.time()),
+        func.coalesce(Procedure.finished_at, datetime.max) >= cutoff
+    ).all()
+
+    daily_stock = []
+    for offset in range(day_count):
+        day = start_day + timedelta(days=offset)
+        day_end = datetime.combine(day, datetime.max.time())
+        stock_count = sum(
+            1
+            for created_at, finished_at in stock_rows
+            if created_at <= day_end and (finished_at is None or finished_at > day_end)
+        )
+        daily_stock.append({"date": day.isoformat(), "count": stock_count})
+
     # Promedio de días de resolución (solo finalizados con finished_at)
     avg_resolution = scoped_query.with_entities(
         func.avg(
@@ -162,6 +184,7 @@ def read_procedure_stats(
         "avg_resolution_days": round(float(avg_resolution), 1) if avg_resolution is not None else None,
         "daily_started":  [{"date": str(r[0]), "count": r[1]} for r in started_rows],
         "daily_finished": [{"date": str(r[0]), "count": r[1]} for r in finished_rows],
+        "daily_stock": daily_stock,
     }
 
 
