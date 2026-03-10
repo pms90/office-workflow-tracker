@@ -91,7 +91,7 @@ def read_procedures(
     else:
         query = query.filter(Procedure.assigned_id == current_user.id)
 
-    procedures = query.offset(skip).limit(limit).all()
+    procedures = query.order_by(Procedure.created_at.desc()).offset(skip).limit(limit).all()
     if not procedures:
         return procedures
 
