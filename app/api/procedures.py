@@ -60,6 +60,16 @@ def can_manage_procedure(current_user: User, procedure: Procedure) -> bool:
     return False
 
 
+def can_view_notification_for_procedure(current_user: User, procedure: Procedure) -> bool:
+    if current_user.role in [Role.CHIEF, Role.ADMIN]:
+        return True
+    if is_sector_manager(current_user):
+        return procedure.sector_id == current_user.sector_id
+    if is_gestor(current_user):
+        return procedure.assigned_id == current_user.id
+    return False
+
+
 def ensure_procedure_action_access(current_user: User, procedure: Procedure):
     if not can_manage_procedure(current_user, procedure):
         raise HTTPException(status_code=403, detail="Sin permiso para actuar sobre este trámite")
@@ -189,10 +199,13 @@ def read_procedures(
 
     for p in procedures:
         last_viewed = view_map.get(p.id, datetime.min)
-        p.unread_count = (
-            sum(1 for ts in logs_by_proc[p.id] if ts > last_viewed) +
-            sum(1 for ts in comments_by_proc[p.id] if ts > last_viewed)
-        )
+        if can_view_notification_for_procedure(current_user, p):
+            p.unread_count = (
+                sum(1 for ts in logs_by_proc[p.id] if ts > last_viewed) +
+                sum(1 for ts in comments_by_proc[p.id] if ts > last_viewed)
+            )
+        else:
+            p.unread_count = 0
         p.assigned_username = p.assigned.username if p.assigned else None
 
     return procedures
