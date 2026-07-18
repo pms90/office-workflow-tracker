@@ -179,6 +179,33 @@ body {
     font-weight: 500;
 }
 
+/* Remember me */
+.remember-row {
+    margin-top: 0.75rem;
+}
+
+.remember-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    font-size: 12px;
+    color: #7a7a7a;
+    font-weight: 500;
+    user-select: none;
+}
+
+.remember-checkbox {
+    width: 14px;
+    height: 14px;
+    accent-color: #2b2b2b;
+    cursor: pointer;
+    flex-shrink: 0;
+    border: none;
+    padding: 0;
+    box-shadow: none;
+}
+
 /* Login button */
 .btn-login {
     display: block;

@@ -14,9 +14,9 @@
         <div class="auth-brand-panel">
             <div class="auth-brand-inner">
                 <div class="auth-brand-mark">SEG</div>
-                <p class="auth-brand-tagline">Sistema de Gestión de Procesos</p>
+                <p class="auth-brand-tagline">Seguimiento de Trámites</p>
                 <div class="auth-brand-rule"></div>
-                <p class="auth-brand-desc">Departamenteo Registración Catastral</p>
+                <p class="auth-brand-desc">Nombre de entidad</p>
             </div>
         </div>
         <div class="auth-form-panel">
@@ -33,6 +33,12 @@
                     <div class="form-group">
                         <label id="labelPassword" class="form-label">Contraseña</label>
                         <input id="inputPassword" type="password" name="password" required placeholder="••••••••" autocomplete="current-password">
+                    </div>
+                    <div class="remember-row">
+                        <label class="remember-label">
+                            <input id="chkRemember" type="checkbox" class="remember-checkbox">
+                            <span>Recordar usuario</span>
+                        </label>
                     </div>
                     <button id="btnLogin" type="submit" class="btn-login w-full mt-4">ENTRAR</button>
                 </form>
@@ -904,8 +910,24 @@
             }
         }
 
+        // Restore remembered username
+        (function() {
+            const saved = localStorage.getItem('remembered_user');
+            if (saved) {
+                document.getElementById('inputUsername').value = saved;
+                document.getElementById('chkRemember').checked = true;
+            }
+        })();
+
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
+            const username = document.getElementById('inputUsername').value;
+            const remember = document.getElementById('chkRemember').checked;
+            if (remember) {
+                localStorage.setItem('remembered_user', username);
+            } else {
+                localStorage.removeItem('remembered_user');
+            }
             const res = await fetch('/api/auth/login', { method: 'POST', body: new URLSearchParams(new FormData(e.target)) });
             if (res.ok) { localStorage.setItem('access_token', (await res.json()).access_token); initApp(); }
         });
