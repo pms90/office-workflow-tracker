@@ -3,12 +3,12 @@ version: '3.8'
 services:
   db:
     image: postgres:15-alpine
-    container_name: gestor_tramites_db
+    container_name: owt_db
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin123}
-      POSTGRES_DB: ${POSTGRES_DB:-tramites_db}
+      POSTGRES_DB: ${POSTGRES_DB:-owt_db}
     ports:
       - "5433:5432"
     volumes:

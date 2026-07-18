@@ -34,7 +34,7 @@ def test_connection():
         print("-" * 50)
         print("\nVerifica si:")
         print("1. El puerto 5432 ya está siendo usado por otra instancia de Postgres local.")
-        print("2. Docker Desktop está corriendo y el contenedor 'gestor_tramites_db' está 'Up'.")
+        print("2. Docker Desktop está corriendo y el contenedor 'owt_db' está 'Up'.")
         print("3. Estás usando un firewall o antivirus que bloquee la conexión.")
 
 if __name__ == "__main__":
