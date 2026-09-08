@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from app.db import SessionLocal, engine
-from app.models.models import Base, Sector, User, Role
+from app.models.models import Base, Sector, User, Role, SystemSetting
 from app.core.security import get_password_hash
 
 def init():
@@ -50,6 +50,11 @@ def init():
                 db.add(worker)
                 print(f"Usuario '{w_info['username']}' creado en Sector A (pass: {w_info['password']}).")
         
+        # 4. Configuración inicial del sistema
+        if not db.query(SystemSetting).filter(SystemSetting.key == "timezone").first():
+            db.add(SystemSetting(key="timezone", value="America/Argentina/Buenos_Aires"))
+            print("Configuración inicial creada: timezone = America/Argentina/Buenos_Aires")
+
         db.commit()
         print("\nBase de datos inicializada correctamente.")
             

@@ -6,6 +6,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Sin publicar]
 
+### Añadido
+
+- Configuración de zona horaria del sistema administrable por el Admin vía `/api/settings/`, con valor por defecto `America/Argentina/Buenos_Aires`, aplicándose uniformemente a todas las fechas y horas visibles para los usuarios y exportaciones.
+
 ### Corregido
 
 - Se aplicó el alcance por rol al listado, seguimiento y marcado como leído de los trámites para impedir que usuarios autenticados consulten o modifiquen registros ajenos.

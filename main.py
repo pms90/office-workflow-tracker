@@ -6,7 +6,7 @@ import os
 from app.core.config import settings
 from app.models.models import Base
 from app.db import engine
-from app.api import auth, procedures
+from app.api import auth, procedures, settings as settings_api
 
 # Crear tablas en la base de datos
 Base.metadata.create_all(bind=engine)
@@ -16,6 +16,7 @@ app = FastAPI(title=settings.PROJECT_NAME)
 # Inclusión de Routers
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(procedures.router, prefix="/api/procedures", tags=["procedures"])
+app.include_router(settings_api.router, prefix="/api/settings", tags=["settings"])
 
 # Montar archivos estáticos
 app.mount("/static", StaticFiles(directory="static"), name="static")

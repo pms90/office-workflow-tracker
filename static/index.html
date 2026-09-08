@@ -263,29 +263,55 @@
                     </div>
 
                     <div class="admin-layout">
-                        <div class="admin-card">
-                            <div class="admin-card-header">
-                                <div>
-                                    <h2 class="admin-card-title">Grupos</h2>
-                                    <p class="admin-card-subtitle">Crear, renombrar y eliminar grupos.</p>
-                                </div>
-                            </div>
-
-                            <form id="adminSectorForm" class="admin-form" autocomplete="off">
-                                <input type="hidden" id="adminSectorId">
-                                <div class="admin-form-row">
-                                    <div class="new-form-group">
-                                        <label class="form-label">Nombre del grupo</label>
-                                        <input id="adminSectorName" type="text" required placeholder="Ej. Mesa de entrada">
+                        <div style="display: flex; flex-direction: column; gap: 1rem;">
+                            <div class="admin-card">
+                                <div class="admin-card-header">
+                                    <div>
+                                        <h2 class="admin-card-title">Grupos</h2>
+                                        <p class="admin-card-subtitle">Crear, renombrar y eliminar grupos.</p>
                                     </div>
                                 </div>
-                                <div class="admin-actions-row">
-                                    <button id="adminSectorCancel" type="button" class="btn-modal-cancel hidden" onclick="resetAdminSectorForm()">Cancelar</button>
-                                    <button type="submit" class="btn-arba">Guardar Grupo</button>
-                                </div>
-                            </form>
 
-                            <div id="adminSectorList" class="admin-list"></div>
+                                <form id="adminSectorForm" class="admin-form" autocomplete="off">
+                                    <input type="hidden" id="adminSectorId">
+                                    <div class="admin-form-row">
+                                        <div class="new-form-group">
+                                            <label class="form-label">Nombre del grupo</label>
+                                            <input id="adminSectorName" type="text" required placeholder="Ej. Mesa de entrada">
+                                        </div>
+                                    </div>
+                                    <div class="admin-actions-row">
+                                        <button id="adminSectorCancel" type="button" class="btn-modal-cancel hidden" onclick="resetAdminSectorForm()">Cancelar</button>
+                                        <button type="submit" class="btn-arba">Guardar Grupo</button>
+                                    </div>
+                                </form>
+
+                                <div id="adminSectorList" class="admin-list"></div>
+                            </div>
+
+                            <div class="admin-card">
+                                <div class="admin-card-header">
+                                    <div>
+                                        <h2 class="admin-card-title">Configuración</h2>
+                                        <p class="admin-card-subtitle">Zona horaria del sistema y visualización.</p>
+                                    </div>
+                                </div>
+
+                                <form id="adminSettingsForm" class="admin-form" autocomplete="off">
+                                    <div class="admin-form-row">
+                                        <div class="new-form-group">
+                                            <label class="form-label">Zona Horaria para Usuarios</label>
+                                            <select id="adminSystemTimezone" class="form-input" style="width: 100%;"></select>
+                                            <small class="admin-list-subtitle" style="display: block; margin-top: 4px;">
+                                                Define la zona horaria en la que todos los usuarios visualizan las fechas y horas del sistema. Por defecto: Buenos Aires (Argentina).
+                                            </small>
+                                        </div>
+                                    </div>
+                                    <div class="admin-actions-row">
+                                        <button type="submit" class="btn-arba">Guardar Configuración</button>
+                                    </div>
+                                </form>
+                            </div>
                         </div>
 
                         <div class="admin-card admin-card-wide">
@@ -584,6 +610,35 @@
             return new Date(str);
         }
 
+        let appTimezone = 'America/Argentina/Buenos_Aires';
+
+        function formatDateTime(val, options = {}) {
+            const d = parseDate(val);
+            if (!d) return '—';
+            return d.toLocaleString('es-AR', { timeZone: appTimezone, ...options });
+        }
+
+        function formatDate(val, options = {}) {
+            const d = parseDate(val);
+            if (!d) return '—';
+            return d.toLocaleDateString('es-AR', { timeZone: appTimezone, ...options });
+        }
+
+        function formatIsoDate(val) {
+            const d = parseDate(val);
+            if (!d) return '';
+            try {
+                return new Intl.DateTimeFormat('en-CA', {
+                    timeZone: appTimezone,
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).format(d);
+            } catch (e) {
+                return d.toISOString().slice(0, 10);
+            }
+        }
+
         function canManageUsers() {
             return isAdminRole(userData?.role);
         }
@@ -820,8 +875,41 @@
             renderAdminUsers();
         }
 
+        async function loadSystemSettings() {
+            try {
+                const res = await fetch('/api/settings/');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.timezone) {
+                        appTimezone = data.timezone;
+                    }
+                }
+            } catch (e) {
+                console.warn('Error cargando configuración del sistema:', e);
+            }
+        }
+
+        async function loadAdminTimezones() {
+            const tzSelect = document.getElementById('adminSystemTimezone');
+            if (!tzSelect) return;
+            try {
+                const res = await apiFetch('/api/settings/timezones');
+                if (res.ok) {
+                    const timezones = await res.json();
+                    tzSelect.replaceChildren();
+                    timezones.forEach(tz => {
+                        const opt = createOption(tz, tz, tz === appTimezone);
+                        tzSelect.append(opt);
+                    });
+                    tzSelect.value = appTimezone;
+                }
+            } catch (e) {
+                console.warn('Error cargando zonas horarias:', e);
+            }
+        }
+
         async function loadAdminData() {
-            await Promise.all([loadSectors(), loadAdminUsers()]);
+            await Promise.all([loadSectors(), loadAdminUsers(), loadAdminTimezones()]);
         }
 
         function resetAdminUserForm() {
@@ -992,7 +1080,7 @@
             const roleNames = ["Gestor", "Encargado de Sector", "Jefe", "Admin"];
             document.getElementById('userRoleDisplay').innerText = roleNames[userData.role] || 'Desconocido';
 
-            await loadSectors();
+            await Promise.all([loadSectors(), loadSystemSettings()]);
             
             if (canAssignToOthers()) {
                 document.getElementById('col-assigned-header').classList.remove('hidden');
@@ -1048,7 +1136,7 @@
             document.getElementById('kpi-finished').innerText = sc['Finalizado'] ?? 0;
             document.getElementById('kpi-stock').innerText    = data.stock ?? '—';
             document.getElementById('kpi-avgdays').innerText  = data.avg_resolution_days != null ? data.avg_resolution_days : '—';
-            document.getElementById('tableroUpdated').innerText = 'Actualizado: ' + new Date().toLocaleString('es-AR');
+            document.getElementById('tableroUpdated').innerText = 'Actualizado: ' + formatDateTime(new Date());
 
             // Generar etiquetas para los últimos N días
             const days = parseInt(period);
@@ -1218,14 +1306,12 @@
                 if (activeStatuses.size > 0 && !activeStatuses.has(p.status)) return false;
                 if (assignedVal && !(p.assigned_username || '').toLowerCase().includes(assignedVal)) return false;
                 if (dateFromVal) {
-                    const procDate = parseDate(p.created_at);
-                    const fromDate = new Date(dateFromVal + 'T00:00:00');
-                    if (procDate < fromDate) return false;
+                    const procDay = formatIsoDate(p.created_at);
+                    if (procDay < dateFromVal) return false;
                 }
                 if (dateToVal) {
-                    const procDate = parseDate(p.created_at);
-                    const toDate = new Date(dateToVal + 'T23:59:59');
-                    if (procDate > toDate) return false;
+                    const procDay = formatIsoDate(p.created_at);
+                    if (procDay > dateToVal) return false;
                 }
                 return true;
             });
@@ -1339,7 +1425,7 @@
 
                 const createdDate = parseDate(p.created_at);
                 const finishedDate = parseDate(p.finished_at);
-                const createdCell = createTextElement('td', 'table-cell text-center table-cell-date', createdDate ? createdDate.toLocaleDateString() : '—');
+                const createdCell = createTextElement('td', 'table-cell text-center table-cell-date', formatDate(p.created_at));
                 const elapsedDays = Math.ceil(((p.status === 'Finalizado' && finishedDate ? finishedDate : Date.now()) - createdDate) / 86400000);
                 const daysCell = createTextElement('td', 'table-cell text-center', elapsedDays);
                 row.append(createdCell, daysCell);
@@ -1544,10 +1630,9 @@
                     comment.className = `comment-item ${isSystem ? 'comment-system' : 'comment-user'} animate-in slide-in-from-right-2`;
                     const footer = document.createElement('div');
                     footer.className = 'comment-footer';
-                    const commentDate = parseDate(c.created_at);
                     footer.append(
                         createTextElement('span', isSystem ? 'system-user' : '', c.username || 'Sistema'),
-                        createTextElement('span', '', commentDate ? commentDate.toLocaleString() : '')
+                        createTextElement('span', '', formatDateTime(c.created_at))
                     );
                     comment.append(createTextElement('p', 'comment-text', c.text), footer);
                     return comment;
@@ -1579,12 +1664,12 @@
             document.getElementById('det-sector').innerText    = getSectorLabel(p.sector_id);
             document.getElementById('det-partido').innerText   = p.partido != null ? p.partido : '—';
             document.getElementById('det-partida').innerText   = p.partida != null ? String(p.partida).padStart(6, '0') : '—';
-            document.getElementById('det-created').innerText   = created ? created.toLocaleString('es-AR') : '—';
-            document.getElementById('det-updated').innerText   = updated ? updated.toLocaleString('es-AR') : '—';
+            document.getElementById('det-created').innerText   = formatDateTime(p.created_at);
+            document.getElementById('det-updated').innerText   = formatDateTime(p.updated_at);
             const rowFinished = document.getElementById('det-row-finished');
             if (finished) {
                 rowFinished.classList.remove('hidden');
-                document.getElementById('det-finished').innerText = finished.toLocaleString('es-AR');
+                document.getElementById('det-finished').innerText = formatDateTime(p.finished_at);
             } else {
                 rowFinished.classList.add('hidden');
             }
@@ -1813,7 +1898,36 @@
             configureCreateProcedureForm();
         });
 
+        document.getElementById('adminSettingsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const timezone = document.getElementById('adminSystemTimezone').value;
+            const res = await apiFetch('/api/settings/', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ timezone })
+            });
+
+            if (!res.ok) {
+                const error = await res.json().catch(() => ({ detail: 'No se pudo guardar la configuración' }));
+                let message = 'No se pudo guardar la configuración';
+                if (typeof error.detail === 'string') {
+                    message = error.detail;
+                } else if (Array.isArray(error.detail)) {
+                    message = error.detail.map(d => d.msg || d.detail || JSON.stringify(d)).join('\n');
+                }
+                alert(message);
+                return;
+            }
+
+            const data = await res.json();
+            appTimezone = data.timezone;
+            alert('Zona horaria configurada correctamente: ' + appTimezone);
+            if (allProcedures.length > 0) renderProcedures(filteredProcedures);
+            if (currentProcId) loadDetail(currentProcId);
+        });
+
         function logout() { localStorage.clear(); window.location.reload(); }
+        loadSystemSettings();
         if (localStorage.getItem('access_token')) initApp();
 
         function openExportModal() {
@@ -1865,9 +1979,9 @@
                     p.status,
                     p.priority,
                     p.assigned_username || '',
-                    started ? started.toLocaleDateString('es-AR') : '',
+                    started ? formatDate(started) : '',
                     days,
-                    finished ? finished.toLocaleDateString('es-AR') : '',
+                    finished ? formatDate(finished) : '',
                     p.description || ''
                 ];
 
@@ -1895,7 +2009,7 @@
                     events.sort((a, b) => ((a.date || 0) - (b.date || 0)));
                     events.forEach(ev => {
                         const empty = new Array(baseHeaders.length).fill('');
-                        rows.push([...empty, ev.type, ev.date ? ev.date.toLocaleString('es-AR') : '', ev.actor, ev.detail].map(csvEscape).join(','));
+                        rows.push([...empty, ev.type, ev.date ? formatDateTime(ev.date) : '', ev.actor, ev.detail].map(csvEscape).join(','));
                     });
                 } else {
                     rows.push(baseRow.map(csvEscape).join(','));

@@ -107,3 +107,9 @@ class ProcedureView(Base):
     last_viewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     procedure: Mapped["Procedure"] = relationship(back_populates="views")
     __table_args__ = (UniqueConstraint('user_id', 'procedure_id', name='_user_procedure_uc'),)
+
+
+class SystemSetting(Base):
+    __tablename__ = "system_settings"
+    key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[str] = mapped_column(String(255), nullable=False)
