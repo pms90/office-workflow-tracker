@@ -560,6 +560,20 @@
             return ['Gestor', 'Encargado de Sector', 'Jefe', 'Admin'][role] || 'Desconocido';
         }
 
+        function createTextElement(tagName, className, text) {
+            const element = document.createElement(tagName);
+            if (className) element.className = className;
+            element.textContent = String(text);
+            return element;
+        }
+
+        function createOption(value, text, selected = false) {
+            const option = createTextElement('option', '', text);
+            option.value = String(value);
+            option.selected = selected;
+            return option;
+        }
+
         function canManageUsers() {
             return isAdminRole(userData?.role);
         }
@@ -637,11 +651,11 @@
             const adminSelect = document.getElementById('adminUserSector');
             const filterSectorSelect = document.getElementById('filterSector');
             const statsSectorSelect = document.getElementById('statsSector');
-            const sectorOptions = adminSectors.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+            const getSectorOptions = () => adminSectors.map(sector => createOption(sector.id, sector.name));
 
             if (createSelect) {
                 const previousValue = createSelect.value;
-                createSelect.innerHTML = sectorOptions;
+                createSelect.replaceChildren(...getSectorOptions());
                 if (previousValue) createSelect.value = previousValue;
                 if (!createSelect.value && adminSectors.length > 0) {
                     createSelect.value = String(adminSectors[0].id);
@@ -653,13 +667,13 @@
 
             if (adminSelect) {
                 const previousValue = adminSelect.value;
-                adminSelect.innerHTML = `<option value="">Sin grupo</option>${sectorOptions}`;
+                adminSelect.replaceChildren(createOption('', 'Sin grupo'), ...getSectorOptions());
                 if (previousValue !== '') adminSelect.value = previousValue;
             }
 
             if (filterSectorSelect) {
                 const previousValue = filterSectorSelect.value;
-                filterSectorSelect.innerHTML = `<option value="">Todos los sectores</option>${sectorOptions}`;
+                filterSectorSelect.replaceChildren(createOption('', 'Todos los sectores'), ...getSectorOptions());
                 if (previousValue !== '') {
                     filterSectorSelect.value = previousValue;
                 }
@@ -668,7 +682,9 @@
             if (statsSectorSelect) {
                 const previousValue = statsSectorSelect.value;
                 const canViewAll = [ROLE_CHIEF, ROLE_ADMIN].includes(userData?.role);
-                statsSectorSelect.innerHTML = `${canViewAll ? '<option value="">Todos los sectores</option>' : ''}${sectorOptions}`;
+                const options = getSectorOptions();
+                if (canViewAll) options.unshift(createOption('', 'Todos los sectores'));
+                statsSectorSelect.replaceChildren(...options);
 
                 if (canViewAll) {
                     if (previousValue !== '') {
@@ -703,24 +719,39 @@
             if (!tbody) return;
 
             if (adminUsers.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="admin-empty-state">No hay usuarios cargados.</td></tr>`;
+                const row = document.createElement('tr');
+                const cell = createTextElement('td', 'admin-empty-state', 'No hay usuarios cargados.');
+                cell.colSpan = 4;
+                row.append(cell);
+                tbody.replaceChildren(row);
                 updateAdminSummary();
                 return;
             }
 
-            tbody.innerHTML = adminUsers.map(user => `
-                <tr>
-                    <td class="table-cell admin-table-cell-strong">${user.username}</td>
-                    <td class="table-cell">${getRoleLabel(user.role)}</td>
-                    <td class="table-cell">${user.sector_name || 'Sin grupo'}</td>
-                    <td class="table-cell text-center">
-                        <div class="admin-inline-actions">
-                            <button type="button" class="admin-action-btn" onclick="startEditAdminUser(${user.id})">Editar</button>
-                            <button type="button" class="admin-action-btn danger" onclick="deleteAdminUser(${user.id})">Eliminar</button>
-                        </div>
-                    </td>
-                </tr>
-            `).join('');
+            const rows = adminUsers.map(user => {
+                const row = document.createElement('tr');
+                row.append(
+                    createTextElement('td', 'table-cell admin-table-cell-strong', user.username),
+                    createTextElement('td', 'table-cell', getRoleLabel(user.role)),
+                    createTextElement('td', 'table-cell', user.sector_name || 'Sin grupo')
+                );
+
+                const actionsCell = document.createElement('td');
+                actionsCell.className = 'table-cell text-center';
+                const actions = document.createElement('div');
+                actions.className = 'admin-inline-actions';
+                const editButton = createTextElement('button', 'admin-action-btn', 'Editar');
+                editButton.type = 'button';
+                editButton.addEventListener('click', () => startEditAdminUser(user.id));
+                const deleteButton = createTextElement('button', 'admin-action-btn danger', 'Eliminar');
+                deleteButton.type = 'button';
+                deleteButton.addEventListener('click', () => deleteAdminUser(user.id));
+                actions.append(editButton, deleteButton);
+                actionsCell.append(actions);
+                row.append(actionsCell);
+                return row;
+            });
+            tbody.replaceChildren(...rows);
 
             updateAdminSummary();
         }
@@ -730,23 +761,33 @@
             if (!list) return;
 
             if (adminSectors.length === 0) {
-                list.innerHTML = `<div class="admin-empty-block">No hay grupos cargados.</div>`;
+                list.replaceChildren(createTextElement('div', 'admin-empty-block', 'No hay grupos cargados.'));
                 updateAdminSummary();
                 return;
             }
 
-            list.innerHTML = adminSectors.map(sector => `
-                <div class="admin-list-item">
-                    <div>
-                        <div class="admin-list-title">${sector.name}</div>
-                        <div class="admin-list-subtitle">Grupo #${sector.id}</div>
-                    </div>
-                    <div class="admin-inline-actions">
-                        <button type="button" class="admin-action-btn" onclick="startEditAdminSector(${sector.id})">Editar</button>
-                        <button type="button" class="admin-action-btn danger" onclick="deleteAdminSector(${sector.id})">Eliminar</button>
-                    </div>
-                </div>
-            `).join('');
+            const items = adminSectors.map(sector => {
+                const item = document.createElement('div');
+                item.className = 'admin-list-item';
+                const details = document.createElement('div');
+                details.append(
+                    createTextElement('div', 'admin-list-title', sector.name),
+                    createTextElement('div', 'admin-list-subtitle', `Grupo #${sector.id}`)
+                );
+
+                const actions = document.createElement('div');
+                actions.className = 'admin-inline-actions';
+                const editButton = createTextElement('button', 'admin-action-btn', 'Editar');
+                editButton.type = 'button';
+                editButton.addEventListener('click', () => startEditAdminSector(sector.id));
+                const deleteButton = createTextElement('button', 'admin-action-btn danger', 'Eliminar');
+                deleteButton.type = 'button';
+                deleteButton.addEventListener('click', () => deleteAdminSector(sector.id));
+                actions.append(editButton, deleteButton);
+                item.append(details, actions);
+                return item;
+            });
+            list.replaceChildren(...items);
 
             updateAdminSummary();
         }
@@ -1099,17 +1140,25 @@
             if (!list) return;
 
             if (isSelfAssignedCreator()) {
-                list.innerHTML = `<div class="new-assign-item selected" data-id="${userData.id}">${userData.username}</div>`;
+                const item = createTextElement('div', 'new-assign-item selected', userData.username);
+                item.dataset.id = String(userData.id);
+                list.replaceChildren(item);
                 return;
             }
 
             const filtered = getEligibleNewAssignUsers(query);
             const unselClass = newFormAssignedId === null ? 'new-assign-item selected' : 'new-assign-item';
-            list.innerHTML = `<div class="${unselClass}" onclick="selectNewAssignUser(this)" data-id="">(Sin asignar)</div>`;
-            filtered.forEach(u => {
+            const unassignedItem = createTextElement('div', unselClass, '(Sin asignar)');
+            unassignedItem.dataset.id = '';
+            unassignedItem.addEventListener('click', () => selectNewAssignUser(unassignedItem));
+            const items = filtered.map(u => {
                 const cls = u.id === newFormAssignedId ? 'new-assign-item selected' : 'new-assign-item';
-                list.innerHTML += `<div class="${cls}" onclick="selectNewAssignUser(this)" data-id="${u.id}">${u.username}</div>`;
+                const item = createTextElement('div', cls, u.username);
+                item.dataset.id = String(u.id);
+                item.addEventListener('click', () => selectNewAssignUser(item));
+                return item;
             });
+            list.replaceChildren(unassignedItem, ...items);
         }
 
         function filterNewAssignList(query) { renderNewAssignList(query); }
@@ -1189,46 +1238,102 @@
 
         function renderProcedures(procedures) {
             const tbody = document.getElementById('proceduresTableBody');
-            tbody.innerHTML = '';
-            procedures.forEach(p => {
+            const rows = procedures.map(p => {
                 const statusClass = { 'Pendiente': 'status-pendiente', 'En Proceso': 'status-proceso', 'Detenido': 'status-detenido', 'Finalizado': 'status-finalizado' }[p.status];
                 const priorityClass = p.priority === 'ALTA' ? 'ALTA' : 'NORMAL';
                 const canManageCurrentProcedure = canManageProcedure(p);
                 const canAssignCurrentProcedure = canAssignProcedure(p);
-                const assignedCol = canAssignToOthers()
-                    ? `<td class="table-cell table-cell assign-cell ${canAssignCurrentProcedure ? 'assign-cell-enabled' : 'assign-cell-disabled'}" ${canAssignCurrentProcedure ? `onclick="event.stopPropagation(); openAssignModal(${p.id}, ${p.assigned_id || 'null'}, '${(p.assigned_username || '').replace(/'/g, "&#39;")}')" title="${p.assigned_id ? 'Reasignar' : 'Asignar'} Responsable"` : 'title="Sin permiso para reasignar este trámite"'}>${p.assigned_username || '<span class="assign-empty">Sin Asignar</span>'}</td>`
-                    : '';
                 const isChecked = selectedProcedureIds.has(p.id);
 
-                const badge = p.unread_count > 0 ? `<span class="notification-badge">${p.unread_count}</span>` : '';
+                const row = document.createElement('tr');
+                row.className = `hover-row ${currentProcId === p.id ? 'is-selected' : ''} ${isChecked ? 'is-checked' : ''}`;
+                row.addEventListener('click', () => openComments(p.id, p.title));
 
-                tbody.innerHTML += `
-                    <tr class="hover-row ${currentProcId === p.id ? 'is-selected' : ''} ${isChecked ? 'is-checked' : ''}" onclick="openComments(${p.id}, '${p.title}')">
-                        <td class="table-cell table-cell-checkbox text-center" onclick="event.stopPropagation()">
-                            <input type="checkbox" class="table-select-checkbox" ${isChecked ? 'checked' : ''} onclick="toggleProcedureSelection(event, ${p.id})">
-                        </td>
-                        <td class="table-cell table-cell-title">
-                            ${p.title} ${badge}${(p.partido || p.partida) ? `<span class="proc-partida-tag">${p.partido ?? '?'}-${p.partida != null ? String(p.partida).padStart(6,'0') : '?'}</span>` : ''}
-                        </td>
-                        <td class="table-cell text-center">
-                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updatePriority(${p.id}, this.value)" ${!(canManageCurrentProcedure && canSetHighPriority()) ? 'disabled' : ''} class="priority-select ${priorityClass}">
-                                <option value="NORMAL" ${p.priority==='NORMAL'?'selected':''}>Normal</option>
-                                <option value="ALTA" ${p.priority==='ALTA'?'selected':''}>ALTA</option>
-                            </select>
-                        </td>
-                        <td class="table-cell text-center">
-                            <select onclick="event.stopPropagation()" onchange="event.stopPropagation(); updateStatus(${p.id}, this.value)" ${!canManageCurrentProcedure ? 'disabled' : ''} class="status-select ${statusClass}">
-                                <option value="Pendiente" ${p.status==='Pendiente'?'selected':''}>Pendiente</option>
-                                <option value="En Proceso" ${p.status==='En Proceso'?'selected':''}>Proceso</option>
-                                <option value="Detenido" ${p.status==='Detenido'?'selected':''}>Detenido</option>
-                                <option value="Finalizado" ${p.status==='Finalizado'?'selected':''}>Finalizado</option>
-                            </select>
-                        </td>
-                        ${assignedCol}
-                        <td class="table-cell text-center table-cell-date">${new Date(p.created_at).toLocaleDateString()}</td>
-                        <td class="table-cell text-center">${Math.ceil(((p.status === 'Finalizado' && p.finished_at ? new Date(p.finished_at) : Date.now()) - new Date(p.created_at)) / 86400000)}</td>
-                    </tr>`;
+                const checkboxCell = document.createElement('td');
+                checkboxCell.className = 'table-cell table-cell-checkbox text-center';
+                checkboxCell.addEventListener('click', event => event.stopPropagation());
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.className = 'table-select-checkbox';
+                checkbox.checked = isChecked;
+                checkbox.addEventListener('click', event => toggleProcedureSelection(event, p.id));
+                checkboxCell.append(checkbox);
+
+                const titleCell = document.createElement('td');
+                titleCell.className = 'table-cell table-cell-title';
+                titleCell.append(document.createTextNode(`${p.title} `));
+                if (p.unread_count > 0) {
+                    titleCell.append(createTextElement('span', 'notification-badge', p.unread_count));
+                }
+                if (p.partido || p.partida) {
+                    const partido = p.partido ?? '?';
+                    const partida = p.partida != null ? String(p.partida).padStart(6, '0') : '?';
+                    titleCell.append(createTextElement('span', 'proc-partida-tag', `${partido}-${partida}`));
+                }
+
+                const priorityCell = document.createElement('td');
+                priorityCell.className = 'table-cell text-center';
+                const prioritySelect = document.createElement('select');
+                prioritySelect.className = `priority-select ${priorityClass}`;
+                prioritySelect.disabled = !(canManageCurrentProcedure && canSetHighPriority());
+                prioritySelect.append(
+                    createOption('NORMAL', 'Normal', p.priority === 'NORMAL'),
+                    createOption('ALTA', 'ALTA', p.priority === 'ALTA')
+                );
+                prioritySelect.addEventListener('click', event => event.stopPropagation());
+                prioritySelect.addEventListener('change', event => {
+                    event.stopPropagation();
+                    updatePriority(p.id, prioritySelect.value);
+                });
+                priorityCell.append(prioritySelect);
+
+                const statusCell = document.createElement('td');
+                statusCell.className = 'table-cell text-center';
+                const statusSelect = document.createElement('select');
+                statusSelect.className = `status-select ${statusClass}`;
+                statusSelect.disabled = !canManageCurrentProcedure;
+                statusSelect.append(
+                    createOption('Pendiente', 'Pendiente', p.status === 'Pendiente'),
+                    createOption('En Proceso', 'Proceso', p.status === 'En Proceso'),
+                    createOption('Detenido', 'Detenido', p.status === 'Detenido'),
+                    createOption('Finalizado', 'Finalizado', p.status === 'Finalizado')
+                );
+                statusSelect.addEventListener('click', event => event.stopPropagation());
+                statusSelect.addEventListener('change', event => {
+                    event.stopPropagation();
+                    updateStatus(p.id, statusSelect.value);
+                });
+                statusCell.append(statusSelect);
+
+                row.append(checkboxCell, titleCell, priorityCell, statusCell);
+
+                if (canAssignToOthers()) {
+                    const assignedCell = document.createElement('td');
+                    assignedCell.className = `table-cell assign-cell ${canAssignCurrentProcedure ? 'assign-cell-enabled' : 'assign-cell-disabled'}`;
+                    assignedCell.title = canAssignCurrentProcedure
+                        ? `${p.assigned_id ? 'Reasignar' : 'Asignar'} Responsable`
+                        : 'Sin permiso para reasignar este trámite';
+                    if (p.assigned_username) {
+                        assignedCell.textContent = p.assigned_username;
+                    } else {
+                        assignedCell.append(createTextElement('span', 'assign-empty', 'Sin Asignar'));
+                    }
+                    if (canAssignCurrentProcedure) {
+                        assignedCell.addEventListener('click', event => {
+                            event.stopPropagation();
+                            openAssignModal(p.id, p.assigned_id, p.assigned_username || '');
+                        });
+                    }
+                    row.append(assignedCell);
+                }
+
+                const createdCell = createTextElement('td', 'table-cell text-center table-cell-date', new Date(p.created_at).toLocaleDateString());
+                const elapsedDays = Math.ceil(((p.status === 'Finalizado' && p.finished_at ? new Date(p.finished_at) : Date.now()) - new Date(p.created_at)) / 86400000);
+                const daysCell = createTextElement('td', 'table-cell text-center', elapsedDays);
+                row.append(createdCell, daysCell);
+                return row;
             });
+            tbody.replaceChildren(...rows);
 
             syncProcedureSelectionState();
         }
@@ -1421,18 +1526,20 @@
             if (res.ok) {
                 const tracking = await res.json();
                 const list = document.getElementById('commentsList');
-                list.innerHTML = '';
-                tracking.comments.forEach(c => {
+                const comments = tracking.comments.map(c => {
                     const isSystem = c.text.includes("[SISTEMA]");
-                    list.innerHTML += `
-                        <div class="comment-item ${isSystem ? 'comment-system' : 'comment-user'} animate-in slide-in-from-right-2">
-                            <p class="comment-text">${c.text}</p>
-                            <div class="comment-footer">
-                                <span class="${isSystem ? 'system-user' : ''}">${c.username || 'Sistema'}</span>
-                                <span>${new Date(c.created_at).toLocaleString()}</span>
-                            </div>
-                        </div>`;
+                    const comment = document.createElement('div');
+                    comment.className = `comment-item ${isSystem ? 'comment-system' : 'comment-user'} animate-in slide-in-from-right-2`;
+                    const footer = document.createElement('div');
+                    footer.className = 'comment-footer';
+                    footer.append(
+                        createTextElement('span', isSystem ? 'system-user' : '', c.username || 'Sistema'),
+                        createTextElement('span', '', new Date(c.created_at).toLocaleString())
+                    );
+                    comment.append(createTextElement('p', 'comment-text', c.text), footer);
+                    return comment;
                 });
+                list.replaceChildren(...comments);
                 list.scrollTop = list.scrollHeight;
             }
 
@@ -1531,19 +1638,32 @@
             const list = document.getElementById('assignUserList');
             const filtered = getEligibleAssignUsers(query);
             const unselCls = selectedId === null ? 'assign-user-item selected' : 'assign-user-item';
-            list.innerHTML = `<div class="${unselCls}" data-id="" onclick="selectAssignUser(this)">(Sin asignar)</div>`;
+            const unassignedItem = createTextElement('div', unselCls, '(Sin asignar)');
+            unassignedItem.dataset.id = '';
+            unassignedItem.addEventListener('click', () => selectAssignUser(unassignedItem));
+            list.replaceChildren(unassignedItem);
             if (hasMixedAssignModalSectors()) {
-                list.innerHTML += `<div class="assign-user-item" data-id="" aria-disabled="true">Seleccione trámites de un solo grupo para reasignar responsable.</div>`;
+                const message = createTextElement('div', 'assign-user-item', 'Seleccione trámites de un solo grupo para reasignar responsable.');
+                message.dataset.id = '';
+                message.setAttribute('aria-disabled', 'true');
+                list.append(message);
                 return;
             }
             if (filtered.length === 0) {
-                list.innerHTML += `<div class="assign-user-item" data-id="" aria-disabled="true">No hay gestores disponibles para el grupo seleccionado.</div>`;
+                const message = createTextElement('div', 'assign-user-item', 'No hay gestores disponibles para el grupo seleccionado.');
+                message.dataset.id = '';
+                message.setAttribute('aria-disabled', 'true');
+                list.append(message);
                 return;
             }
-            filtered.forEach(u => {
+            const items = filtered.map(u => {
                 const cls = u.id === selectedId ? 'assign-user-item selected' : 'assign-user-item';
-                list.innerHTML += `<div class="${cls}" data-id="${u.id}" onclick="selectAssignUser(this)">${u.username}</div>`;
+                const item = createTextElement('div', cls, u.username);
+                item.dataset.id = String(u.id);
+                item.addEventListener('click', () => selectAssignUser(item));
+                return item;
             });
+            list.append(...items);
         }
 
         function selectAssignUser(el) {
