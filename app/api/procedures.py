@@ -1,5 +1,5 @@
 from typing import List, Optional
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
@@ -11,6 +11,14 @@ from app.schemas import procedure as procedure_schema
 from app.api.deps import get_current_user, check_role
 
 router = APIRouter()
+
+
+def to_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def is_admin(user: User) -> bool:
@@ -119,9 +127,9 @@ def read_procedure_stats(
     sector_id: Optional[int] = None
 ):
     day_count = max(1, min(period, 365))
-    today = datetime.utcnow().date()
+    today = datetime.now(timezone.utc).date()
     start_day = today - timedelta(days=day_count - 1)
-    cutoff = datetime.combine(start_day, datetime.min.time())
+    cutoff = datetime.combine(start_day, datetime.min.time(), tzinfo=timezone.utc)
     scoped_query = scoped_procedure_query(db, current_user)
 
     if sector_id is not None:
@@ -155,22 +163,23 @@ def read_procedure_stats(
     ).group_by(func.date(Procedure.finished_at))\
      .order_by(func.date(Procedure.finished_at)).all()
 
+    max_dt_utc = datetime.max.replace(tzinfo=timezone.utc)
     stock_rows = scoped_query.with_entities(
         Procedure.created_at,
         Procedure.finished_at
     ).filter(
-        Procedure.created_at <= datetime.combine(today, datetime.max.time()),
-        func.coalesce(Procedure.finished_at, datetime.max) >= cutoff
+        Procedure.created_at <= datetime.combine(today, datetime.max.time(), tzinfo=timezone.utc),
+        func.coalesce(Procedure.finished_at, max_dt_utc) >= cutoff
     ).all()
 
     daily_stock = []
     for offset in range(day_count):
         day = start_day + timedelta(days=offset)
-        day_end = datetime.combine(day, datetime.max.time())
+        day_end = datetime.combine(day, datetime.max.time(), tzinfo=timezone.utc)
         stock_count = sum(
             1
             for created_at, finished_at in stock_rows
-            if created_at <= day_end and (finished_at is None or finished_at > day_end)
+            if to_utc(created_at) <= day_end and (finished_at is None or to_utc(finished_at) > day_end)
         )
         daily_stock.append({"date": day.isoformat(), "count": stock_count})
 
@@ -235,12 +244,13 @@ def read_procedures(
     ).all():
         comments_by_proc[proc_id].append(ts)
 
+    min_dt_utc = datetime.min.replace(tzinfo=timezone.utc)
     for p in procedures:
-        last_viewed = view_map.get(p.id, datetime.min)
+        last_viewed = to_utc(view_map.get(p.id, min_dt_utc))
         if can_view_notification_for_procedure(current_user, p):
             p.unread_count = (
-                sum(1 for ts in logs_by_proc[p.id] if ts > last_viewed) +
-                sum(1 for ts in comments_by_proc[p.id] if ts > last_viewed)
+                sum(1 for ts in logs_by_proc[p.id] if to_utc(ts) > last_viewed) +
+                sum(1 for ts in comments_by_proc[p.id] if to_utc(ts) > last_viewed)
             )
         else:
             p.unread_count = 0
@@ -283,9 +293,9 @@ def mark_as_read(
     ).first()
     
     if view:
-        view.last_viewed_at = datetime.utcnow()
+        view.last_viewed_at = datetime.now(timezone.utc)
     else:
-        view = ProcedureView(user_id=current_user.id, procedure_id=procedure_id)
+        view = ProcedureView(user_id=current_user.id, procedure_id=procedure_id, last_viewed_at=datetime.now(timezone.utc))
         db.add(view)
     
     db.commit()
@@ -376,7 +386,7 @@ def update_procedure_status(
         add_system_comment(db, procedure.id, current_user.id, f"Cambio de estado: {old_status} -> {new_status}")
         procedure.status = new_status
         if new_status == ProcedureStatus.FINISHED:
-            procedure.finished_at = datetime.utcnow()
+            procedure.finished_at = datetime.now(timezone.utc)
         elif procedure.finished_at is not None:
             procedure.finished_at = None
 

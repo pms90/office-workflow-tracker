@@ -574,6 +574,16 @@
             return option;
         }
 
+        function parseDate(val) {
+            if (!val) return null;
+            if (val instanceof Date) return val;
+            let str = String(val).trim();
+            if (str.includes('T') && !str.endsWith('Z') && !/[+-]\d{2}:\d{2}$/.test(str)) {
+                str += 'Z';
+            }
+            return new Date(str);
+        }
+
         function canManageUsers() {
             return isAdminRole(userData?.role);
         }
@@ -1208,12 +1218,12 @@
                 if (activeStatuses.size > 0 && !activeStatuses.has(p.status)) return false;
                 if (assignedVal && !(p.assigned_username || '').toLowerCase().includes(assignedVal)) return false;
                 if (dateFromVal) {
-                    const procDate = new Date(p.created_at);
+                    const procDate = parseDate(p.created_at);
                     const fromDate = new Date(dateFromVal + 'T00:00:00');
                     if (procDate < fromDate) return false;
                 }
                 if (dateToVal) {
-                    const procDate = new Date(p.created_at);
+                    const procDate = parseDate(p.created_at);
                     const toDate = new Date(dateToVal + 'T23:59:59');
                     if (procDate > toDate) return false;
                 }
@@ -1327,8 +1337,10 @@
                     row.append(assignedCell);
                 }
 
-                const createdCell = createTextElement('td', 'table-cell text-center table-cell-date', new Date(p.created_at).toLocaleDateString());
-                const elapsedDays = Math.ceil(((p.status === 'Finalizado' && p.finished_at ? new Date(p.finished_at) : Date.now()) - new Date(p.created_at)) / 86400000);
+                const createdDate = parseDate(p.created_at);
+                const finishedDate = parseDate(p.finished_at);
+                const createdCell = createTextElement('td', 'table-cell text-center table-cell-date', createdDate ? createdDate.toLocaleDateString() : '—');
+                const elapsedDays = Math.ceil(((p.status === 'Finalizado' && finishedDate ? finishedDate : Date.now()) - createdDate) / 86400000);
                 const daysCell = createTextElement('td', 'table-cell text-center', elapsedDays);
                 row.append(createdCell, daysCell);
                 return row;
@@ -1532,9 +1544,10 @@
                     comment.className = `comment-item ${isSystem ? 'comment-system' : 'comment-user'} animate-in slide-in-from-right-2`;
                     const footer = document.createElement('div');
                     footer.className = 'comment-footer';
+                    const commentDate = parseDate(c.created_at);
                     footer.append(
                         createTextElement('span', isSystem ? 'system-user' : '', c.username || 'Sistema'),
-                        createTextElement('span', '', new Date(c.created_at).toLocaleString())
+                        createTextElement('span', '', commentDate ? commentDate.toLocaleString() : '')
                     );
                     comment.append(createTextElement('p', 'comment-text', c.text), footer);
                     return comment;
@@ -1552,9 +1565,11 @@
             if (!p) return;
             const statusLabels = { 'Pendiente': 'Pendiente', 'En Proceso': 'En Proceso', 'Detenido': 'Detenido', 'Finalizado': 'Finalizado' };
             const now = Date.now();
-            const created = new Date(p.created_at);
-            const end = (p.status === 'Finalizado' && p.finished_at) ? new Date(p.finished_at) : now;
-            const days = Math.ceil((end - created) / 86400000);
+            const created = parseDate(p.created_at);
+            const finished = parseDate(p.finished_at);
+            const updated = parseDate(p.updated_at);
+            const end = (p.status === 'Finalizado' && finished) ? finished : now;
+            const days = created ? Math.ceil((end - created) / 86400000) : '—';
 
             document.getElementById('det-title').innerText     = p.title || '—';
             document.getElementById('det-status').innerText    = statusLabels[p.status] || p.status;
@@ -1564,12 +1579,12 @@
             document.getElementById('det-sector').innerText    = getSectorLabel(p.sector_id);
             document.getElementById('det-partido').innerText   = p.partido != null ? p.partido : '—';
             document.getElementById('det-partida').innerText   = p.partida != null ? String(p.partida).padStart(6, '0') : '—';
-            document.getElementById('det-created').innerText   = created.toLocaleString('es-AR');
-            document.getElementById('det-updated').innerText   = new Date(p.updated_at).toLocaleString('es-AR');
+            document.getElementById('det-created').innerText   = created ? created.toLocaleString('es-AR') : '—';
+            document.getElementById('det-updated').innerText   = updated ? updated.toLocaleString('es-AR') : '—';
             const rowFinished = document.getElementById('det-row-finished');
-            if (p.finished_at) {
+            if (finished) {
                 rowFinished.classList.remove('hidden');
-                document.getElementById('det-finished').innerText = new Date(p.finished_at).toLocaleString('es-AR');
+                document.getElementById('det-finished').innerText = finished.toLocaleString('es-AR');
             } else {
                 rowFinished.classList.add('hidden');
             }
@@ -1841,17 +1856,18 @@
             }
 
             procedures.forEach(p => {
-                const started = new Date(p.created_at);
-                const endDate = (p.status === 'Finalizado' && p.finished_at) ? new Date(p.finished_at) : new Date();
-                const days = Math.ceil((endDate - started) / 86400000);
+                const started = parseDate(p.created_at);
+                const finished = parseDate(p.finished_at);
+                const endDate = (p.status === 'Finalizado' && finished) ? finished : new Date();
+                const days = started ? Math.ceil((endDate - started) / 86400000) : '';
                 const baseRow = [
                     p.title,
                     p.status,
                     p.priority,
                     p.assigned_username || '',
-                    started.toLocaleDateString('es-AR'),
+                    started ? started.toLocaleDateString('es-AR') : '',
                     days,
-                    p.finished_at ? new Date(p.finished_at).toLocaleDateString('es-AR') : '',
+                    finished ? finished.toLocaleDateString('es-AR') : '',
                     p.description || ''
                 ];
 
@@ -1863,7 +1879,7 @@
                     (tracking.logs || []).forEach(log => {
                         events.push({
                             type: 'Cambio de Estado',
-                            date: new Date(log.timestamp),
+                            date: parseDate(log.timestamp),
                             actor: '-',
                             detail: `${log.old_status || 'Creado'} → ${log.new_status}`
                         });
@@ -1871,15 +1887,15 @@
                     (tracking.comments || []).forEach(c => {
                         events.push({
                             type: 'Comentario',
-                            date: new Date(c.created_at),
+                            date: parseDate(c.created_at),
                             actor: c.username || '',
                             detail: c.text
                         });
                     });
-                    events.sort((a, b) => a.date - b.date);
+                    events.sort((a, b) => ((a.date || 0) - (b.date || 0)));
                     events.forEach(ev => {
                         const empty = new Array(baseHeaders.length).fill('');
-                        rows.push([...empty, ev.type, ev.date.toLocaleString('es-AR'), ev.actor, ev.detail].map(csvEscape).join(','));
+                        rows.push([...empty, ev.type, ev.date ? ev.date.toLocaleString('es-AR') : '', ev.actor, ev.detail].map(csvEscape).join(','));
                     });
                 } else {
                     rows.push(baseRow.map(csvEscape).join(','));

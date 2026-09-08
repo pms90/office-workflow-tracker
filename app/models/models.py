@@ -1,9 +1,13 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum as PyEnum
 from typing import List, Optional
 
 from sqlalchemy import ForeignKey, String, Integer, DateTime, Enum, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class Base(DeclarativeBase):
@@ -59,9 +63,9 @@ class Procedure(Base):
     creator_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     assigned_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
     sector_id: Mapped[int] = mapped_column(ForeignKey("sectors.id"))
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     partido: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     partida: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
@@ -80,7 +84,7 @@ class ProcedureLog(Base):
     old_status: Mapped[Optional[ProcedureStatus]] = mapped_column(Enum(ProcedureStatus))
     new_status: Mapped[ProcedureStatus] = mapped_column(Enum(ProcedureStatus))
     changed_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    timestamp: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     procedure: Mapped["Procedure"] = relationship(back_populates="logs")
 
 
@@ -90,7 +94,7 @@ class Comment(Base):
     procedure_id: Mapped[int] = mapped_column(ForeignKey("procedures.id"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     text: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     procedure: Mapped["Procedure"] = relationship(back_populates="comments")
 
 
@@ -100,6 +104,6 @@ class ProcedureView(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     procedure_id: Mapped[int] = mapped_column(ForeignKey("procedures.id"))
-    last_viewed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    last_viewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     procedure: Mapped["Procedure"] = relationship(back_populates="views")
     __table_args__ = (UniqueConstraint('user_id', 'procedure_id', name='_user_procedure_uc'),)
