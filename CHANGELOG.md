@@ -1,0 +1,12 @@
+# Registro de cambios
+
+Todos los cambios relevantes de este proyecto se documentarán en este archivo.
+
+El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+
+## [Sin publicar]
+
+### Corregido
+
+- Se aplicó el alcance por rol al listado, seguimiento y marcado como leído de los trámites para impedir que usuarios autenticados consulten o modifiquen registros ajenos.
+- Las consultas de seguimiento y marcado como leído ahora devuelven `404` para trámites inexistentes o fuera del alcance autorizado, sin revelar su existencia.

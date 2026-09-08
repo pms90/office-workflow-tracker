@@ -50,6 +50,13 @@ def scoped_procedure_query(db: Session, current_user: User):
     return query.filter(Procedure.assigned_id == current_user.id)
 
 
+def get_scoped_procedure_or_404(db: Session, current_user: User, procedure_id: int) -> Procedure:
+    procedure = scoped_procedure_query(db, current_user).filter(Procedure.id == procedure_id).first()
+    if not procedure:
+        raise HTTPException(status_code=404, detail="Trámite no encontrado")
+    return procedure
+
+
 def can_manage_procedure(current_user: User, procedure: Procedure) -> bool:
     if can_view_all_groups(current_user):
         return True
@@ -195,7 +202,7 @@ def read_procedures(
     skip: int = 0,
     limit: int = 100
 ):
-    query = db.query(Procedure).options(joinedload(Procedure.assigned))
+    query = scoped_procedure_query(db, current_user).options(joinedload(Procedure.assigned))
 
     procedures = query.order_by(Procedure.created_at.desc()).offset(skip).limit(limit).all()
     if not procedures:
@@ -248,9 +255,7 @@ def get_procedure_tracking(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    procedure = db.query(Procedure).filter(Procedure.id == procedure_id).first()
-    if not procedure:
-        raise HTTPException(status_code=404, detail="Trámite no encontrado")
+    procedure = get_scoped_procedure_or_404(db, current_user, procedure_id)
 
     # Batch: usernames de los comentarios en 1 query
     user_ids = {c.user_id for c in procedure.comments}
@@ -270,6 +275,8 @@ def mark_as_read(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    get_scoped_procedure_or_404(db, current_user, procedure_id)
+
     view = db.query(ProcedureView).filter(
         ProcedureView.user_id == current_user.id,
         ProcedureView.procedure_id == procedure_id
