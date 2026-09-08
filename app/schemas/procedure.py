@@ -32,7 +32,6 @@ class ProcedureLog(BaseModel):
 class ProcedureBase(BaseModel):
     title: str
     description: Optional[str] = None
-    status: ProcedureStatus = ProcedureStatus.PENDING
     priority: ProcedurePriority = ProcedurePriority.NORMAL
     partido: Optional[int] = None
     partida: Optional[int] = None
@@ -54,6 +53,7 @@ class ProcedureUpdate(BaseModel):
 class ProcedureLight(ProcedureBase):
     """Schema liviano para el listado: sin comentarios ni logs."""
     id: int
+    status: ProcedureStatus
     creator_id: int
     assigned_id: Optional[int]
     assigned_username: Optional[str] = None

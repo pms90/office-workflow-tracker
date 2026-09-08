@@ -320,6 +320,7 @@ def create_procedure(
         sector_id=sector_id,
         creator_id=current_user.id,
         assigned_id=assigned_id,
+        status=ProcedureStatus.PENDING,
         priority=priority,
         partido=procedure_in.partido,
         partida=procedure_in.partida,
