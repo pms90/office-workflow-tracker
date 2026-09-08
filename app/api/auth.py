@@ -1,5 +1,5 @@
 from datetime import timedelta
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -32,6 +32,18 @@ def _query_visible_users(db: Session, current_user: User):
         return query.filter(User.role == Role.GESTOR, User.sector_id == current_user.sector_id)
 
     return query.filter(User.id == current_user.id)
+
+
+def validate_user_role_and_sector(db: Session, role: Role, sector_id: Optional[int]):
+    if role in [Role.GESTOR, Role.SECTOR_MANAGER] and sector_id is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Los roles operativos (Gestor y Encargado de Sector) requieren un grupo asignado"
+        )
+    if sector_id is not None:
+        sector = db.query(Sector).filter(Sector.id == sector_id).first()
+        if not sector:
+            raise HTTPException(status_code=404, detail="Grupo no encontrado")
 
 
 @router.post("/login", response_model=Token)
@@ -84,6 +96,8 @@ def create_user(
             status_code=400,
             detail="El nombre de usuario ya está registrado",
         )
+
+    validate_user_role_and_sector(db, user_in.role, user_in.sector_id)
     
     db_user = User(
         username=user_in.username,
@@ -116,10 +130,7 @@ def admin_create_user(
     if existing_user:
         raise HTTPException(status_code=400, detail="El nombre de usuario ya está registrado")
 
-    if user_in.sector_id is not None:
-        sector = db.query(Sector).filter(Sector.id == user_in.sector_id).first()
-        if not sector:
-            raise HTTPException(status_code=404, detail="Grupo no encontrado")
+    validate_user_role_and_sector(db, user_in.role, user_in.sector_id)
 
     db_user = User(
         username=user_in.username,
@@ -154,11 +165,11 @@ def admin_update_user(
             raise HTTPException(status_code=400, detail="El nombre de usuario ya está registrado")
         db_user.username = user_in.username
 
+    target_role = user_in.role if user_in.role is not None else db_user.role
+    target_sector_id = user_in.sector_id if 'sector_id' in user_in.model_fields_set else db_user.sector_id
+    validate_user_role_and_sector(db, target_role, target_sector_id)
+
     if 'sector_id' in user_in.model_fields_set:
-        if user_in.sector_id is not None:
-            sector = db.query(Sector).filter(Sector.id == user_in.sector_id).first()
-            if not sector:
-                raise HTTPException(status_code=404, detail="Grupo no encontrado")
         db_user.sector_id = user_in.sector_id
 
     if user_in.role is not None:

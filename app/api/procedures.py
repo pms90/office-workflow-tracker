@@ -303,6 +303,11 @@ def create_procedure(
     assigned_id = procedure_in.assigned_id
 
     if current_user.role in [Role.GESTOR, Role.SECTOR_MANAGER]:
+        if not current_user.sector_id:
+            raise HTTPException(
+                status_code=400,
+                detail="El usuario no tiene un grupo asignado para crear trámites"
+            )
         sector_id = current_user.sector_id
 
     if is_gestor(current_user):

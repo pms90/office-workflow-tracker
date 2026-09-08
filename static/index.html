@@ -1743,6 +1743,11 @@
                 return;
             }
 
+            if ([ROLE_GESTOR, ROLE_SECTOR_MANAGER].includes(role) && sectorId === null) {
+                alert('Los roles Gestor y Encargado de Sector requieren un grupo asignado.');
+                return;
+            }
+
             const body = editingAdminUserId
                 ? { username, role, sector_id: sectorId, ...(password ? { password } : {}) }
                 : { username, password, role, sector_id: sectorId };
@@ -1757,7 +1762,13 @@
 
             if (!res.ok) {
                 const error = await res.json().catch(() => ({ detail: 'No se pudo guardar el usuario' }));
-                alert(error.detail || 'No se pudo guardar el usuario');
+                let message = 'No se pudo guardar el usuario';
+                if (typeof error.detail === 'string') {
+                    message = error.detail;
+                } else if (Array.isArray(error.detail)) {
+                    message = error.detail.map(d => d.msg || d.detail || JSON.stringify(d)).join('\n');
+                }
+                alert(message);
                 return;
             }
 

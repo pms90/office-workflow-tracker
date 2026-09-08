@@ -12,3 +12,4 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 - Las consultas de seguimiento y marcado como leído ahora devuelven `404` para trámites inexistentes o fuera del alcance autorizado, sin revelar su existencia.
 - Se eliminaron los renderizados mediante `innerHTML` para impedir XSS persistente a través de títulos, comentarios, usuarios y grupos almacenados.
 - Se eliminó el campo de estado (`status`) del esquema de creación de trámites (`ProcedureCreate`) y se fijó explícitamente en `Pendiente` (`ProcedureStatus.PENDING`) en el servidor para evitar que el cliente defina estados iniciales arbitrarios sin la correspondiente auditoría y marcas temporales.
+- Se implementó validación en esquemas, endpoints y frontend para exigir un sector asignado existente en roles operativos (`Gestor` y `Encargado de Sector`), evitando errores 500 al persistir trámites o crear usuarios sin grupo.

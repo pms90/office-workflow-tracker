@@ -1,5 +1,5 @@
 from typing import Optional
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 from app.models.models import Role
 
 
@@ -29,12 +29,24 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     password: str
 
+    @model_validator(mode="after")
+    def validate_operational_role_sector(self):
+        if self.role in [Role.GESTOR, Role.SECTOR_MANAGER] and self.sector_id is None:
+            raise ValueError("Los roles operativos (Gestor y Encargado de Sector) requieren un grupo asignado")
+        return self
+
 
 class UserUpdate(BaseModel):
     username: Optional[str] = None
     password: Optional[str] = None
     role: Optional[Role] = None
     sector_id: Optional[int] = None
+
+    @model_validator(mode="after")
+    def validate_operational_role_sector(self):
+        if self.role in [Role.GESTOR, Role.SECTOR_MANAGER] and 'sector_id' in self.model_fields_set and self.sector_id is None:
+            raise ValueError("Los roles operativos (Gestor y Encargado de Sector) requieren un grupo asignado")
+        return self
 
 
 class User(UserBase):
