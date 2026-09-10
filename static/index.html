@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SEG - Gestión de Procesos</title>
-    <link rel="stylesheet" href="/static/style.css?v=3">
+    <link rel="stylesheet" href="/static/style.css?v=4">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body id="appBody">
@@ -377,8 +377,8 @@
 
                 <!-- Barra de Filtros -->
                 <div id="filterBar" class="filter-bar">
-                    <input type="text" id="filterId" placeholder="Buscar ref..." class="filter-input filter-input-id" oninput="applyFilters(this.value)">
-                    <select id="filterSector" class="filter-input filter-input-sector" onchange="applyFilters()">
+                    <input type="text" id="filterId" placeholder="Buscar ref..." class="filter-input filter-input-id" onkeydown="if(event.key==='Enter') executeProcedureSearch()">
+                    <select id="filterSector" class="filter-input filter-input-sector">
                         <option value="">Todos los sectores</option>
                     </select>
                     <div class="filter-status-group">
@@ -388,14 +388,15 @@
                         <button class="filter-status-btn" data-status="Finalizado" onclick="toggleStatusFilter('Finalizado')">Finalizado</button>
                     </div>
                     <div id="filterAssignedWrapper" class="hidden">
-                        <input type="text" id="filterAssigned" placeholder="Buscar asignado..." class="filter-input filter-input-assigned" oninput="applyFilters()">
+                        <input type="text" id="filterAssigned" placeholder="Buscar asignado..." class="filter-input filter-input-assigned" onkeydown="if(event.key==='Enter') executeProcedureSearch()">
                     </div>
                     <div class="filter-date-range">
                         <label class="filter-date-label">Desde</label>
-                        <input type="date" id="filterDateFrom" class="filter-input filter-input-date" onchange="applyFilters()">
+                        <input type="date" id="filterDateFrom" class="filter-input filter-input-date">
                         <label class="filter-date-label">Hasta</label>
-                        <input type="date" id="filterDateTo" class="filter-input filter-input-date" onchange="applyFilters()">
+                        <input type="date" id="filterDateTo" class="filter-input filter-input-date">
                     </div>
+                    <button id="btnSearchProcedures" onclick="executeProcedureSearch()" class="btn-search-filter">Buscar</button>
                     <button onclick="clearFilters()" class="btn-clear-filter">Limpiar</button>
                     <button onclick="openExportModal()" class="btn-export">Exportar</button>
                 </div>
@@ -1286,22 +1287,29 @@
         }
 
         let pageCursors = [null], pageIndex = 0, nextCursor = null;
-        let listRequest = 0, listController, filterTimer;
+        let listRequest = 0, listController;
+        let appliedFilters = {
+            title: '',
+            assigned: '',
+            sector_id: null,
+            statuses: [],
+            date_from: null,
+            date_to: null
+        };
 
         function procedureFilters() {
             return {
-                title: document.getElementById('filterId').value.trim(),
-                assigned: document.getElementById('filterAssigned')?.value.trim() || '',
-                sector_id: Number(document.getElementById('filterSector')?.value) || null,
-                statuses: [...activeStatuses],
-                date_from: document.getElementById('filterDateFrom').value || null,
-                date_to: document.getElementById('filterDateTo').value || null,
+                title: appliedFilters.title,
+                assigned: appliedFilters.assigned,
+                sector_id: appliedFilters.sector_id,
+                statuses: [...appliedFilters.statuses],
+                date_from: appliedFilters.date_from,
+                date_to: appliedFilters.date_to,
                 view: currentProcedureView === 'assigned' ? 'assigned' : 'monitor'
             };
         }
 
         async function loadProcedures(reset = true) {
-            clearTimeout(filterTimer);
             const request = ++listRequest;
             listController?.abort();
             listController = new AbortController();
@@ -1355,20 +1363,22 @@
             document.querySelectorAll('.filter-status-btn').forEach(btn => {
                 btn.classList.toggle('active', activeStatuses.has(btn.dataset.status));
             });
-            applyFilters();
         }
 
-        function applyFilters(refInput) {
-            clearTimeout(filterTimer);
-            ++listRequest;
-            listController?.abort();
-            nextCursor = null;
-            document.getElementById('pagePrevious').disabled = true;
-            document.getElementById('pageNext').disabled = true;
-            resetProcedureViewState();
-            allProcedures = []; filteredProcedures = []; renderProcedures([]);
-            document.getElementById('pageStatus').textContent = 'Actualizando filtros...';
-            filterTimer = setTimeout(() => loadProcedures(), 300);
+        function executeProcedureSearch() {
+            appliedFilters = {
+                title: document.getElementById('filterId').value.trim(),
+                assigned: document.getElementById('filterAssigned')?.value.trim() || '',
+                sector_id: Number(document.getElementById('filterSector')?.value) || null,
+                statuses: [...activeStatuses],
+                date_from: document.getElementById('filterDateFrom').value || null,
+                date_to: document.getElementById('filterDateTo').value || null
+            };
+            loadProcedures(true);
+        }
+
+        function applyFilters() {
+            executeProcedureSearch();
         }
 
         function clearFilters() {
@@ -1379,7 +1389,6 @@
             if (document.getElementById('filterAssigned')) document.getElementById('filterAssigned').value = '';
             document.getElementById('filterDateFrom').value = '';
             document.getElementById('filterDateTo').value = '';
-            applyFilters();
         }
 
         function renderProcedures(procedures) {

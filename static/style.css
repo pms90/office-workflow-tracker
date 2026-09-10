@@ -1118,6 +1118,25 @@ main {
     border-color: var(--primary-color);
 }
 
+.btn-search-filter {
+    padding: 0.2rem 0.85rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: white;
+    background: var(--primary-color);
+    border: 1px solid var(--primary-color);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+    white-space: nowrap;
+    height: 30px;
+}
+
+.btn-search-filter:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+}
+
 .btn-clear-filter {
     padding: 0.2rem 0.75rem;
     font-size: 0.75rem;
