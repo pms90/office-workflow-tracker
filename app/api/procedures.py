@@ -1,9 +1,11 @@
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session, joinedload, defer
+from sqlalchemy import func, and_, or_
+from app.procedure_query import (scoped_procedure_query, filtered_query, filter_params,
+                                 configured_timezone, cursor_context, apply_cursor, encode_cursor, ProcedureFilters)
 
 from app.db import get_db
 from app.models.models import User, Role, Procedure, ProcedureLog, ProcedureStatus, Comment, ProcedurePriority, ProcedureView
@@ -47,15 +49,6 @@ def can_assign_procedures(user: User) -> bool:
 
 def can_set_high_priority(user: User) -> bool:
     return user.role in [Role.CHIEF, Role.ADMIN]
-
-
-def scoped_procedure_query(db: Session, current_user: User):
-    query = db.query(Procedure)
-    if can_view_all_groups(current_user):
-        return query
-    if is_sector_manager(current_user):
-        return query.filter(Procedure.sector_id == current_user.sector_id)
-    return query.filter(Procedure.assigned_id == current_user.id)
 
 
 def get_scoped_procedure_or_404(db: Session, current_user: User, procedure_id: int) -> Procedure:
@@ -204,59 +197,45 @@ def read_procedure_stats(
     }
 
 
-@router.get("/", response_model=List[procedure_schema.ProcedureLight])
+@router.get("/", response_model=procedure_schema.ProcedurePage)
 def read_procedures(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    skip: int = 0,
-    limit: int = 100
+    filters: ProcedureFilters = Depends(filter_params),
+    cursor: Optional[str] = Query(None, max_length=1024),
+    limit: int = Query(50, ge=1, le=100)
 ):
-    query = scoped_procedure_query(db, current_user).options(joinedload(Procedure.assigned))
-
-    procedures = query.order_by(Procedure.created_at.desc()).offset(skip).limit(limit).all()
-    if not procedures:
-        return procedures
-
+    tz = configured_timezone(db)
+    context = cursor_context(current_user, filters, tz)
+    query = apply_cursor(filtered_query(db, current_user, filters, tz), cursor, context)
+    procedures = query.options(joinedload(Procedure.assigned), defer(Procedure.description)).order_by(
+        Procedure.created_at.desc(), Procedure.id.desc()).limit(limit + 1).all()
+    has_more = len(procedures) > limit
+    procedures = procedures[:limit]
     proc_ids = [p.id for p in procedures]
-
-    # 1 query: views del usuario para calcular no-leídos
-    view_map = {
-        v.procedure_id: v.last_viewed_at
-        for v in db.query(ProcedureView).filter(
-            ProcedureView.user_id == current_user.id,
-            ProcedureView.procedure_id.in_(proc_ids)
-        ).all()
-    }
-
-    # 1 query: timestamps de logs de otros usuarios
-    logs_by_proc: dict = defaultdict(list)
-    for proc_id, ts in db.query(ProcedureLog.procedure_id, ProcedureLog.timestamp).filter(
-        ProcedureLog.procedure_id.in_(proc_ids),
-        ProcedureLog.changed_by_id != current_user.id
-    ).all():
-        logs_by_proc[proc_id].append(ts)
-
-    # 1 query: timestamps de comentarios de otros usuarios
-    comments_by_proc: dict = defaultdict(list)
-    for proc_id, ts in db.query(Comment.procedure_id, Comment.created_at).filter(
-        Comment.procedure_id.in_(proc_ids),
-        Comment.user_id != current_user.id
-    ).all():
-        comments_by_proc[proc_id].append(ts)
-
-    min_dt_utc = datetime.min.replace(tzinfo=timezone.utc)
+    counts = defaultdict(int)
+    # SQL aggregates return at most one count per procedure, never event histories.
+    for model, actor, stamp in [(ProcedureLog, ProcedureLog.changed_by_id, ProcedureLog.timestamp),
+                                 (Comment, Comment.user_id, Comment.created_at)]:
+        if proc_ids:
+            rows = db.query(model.procedure_id, func.count(model.id)).outerjoin(ProcedureView, and_(
+                ProcedureView.procedure_id == model.procedure_id, ProcedureView.user_id == current_user.id
+            )).filter(model.procedure_id.in_(proc_ids), actor != current_user.id,
+                      or_(ProcedureView.id.is_(None), stamp > ProcedureView.last_viewed_at)
+            ).group_by(model.procedure_id).all()
+            for ident, count in rows:
+                counts[ident] += count
     for p in procedures:
-        last_viewed = to_utc(view_map.get(p.id, min_dt_utc))
-        if can_view_notification_for_procedure(current_user, p):
-            p.unread_count = (
-                sum(1 for ts in logs_by_proc[p.id] if to_utc(ts) > last_viewed) +
-                sum(1 for ts in comments_by_proc[p.id] if to_utc(ts) > last_viewed)
-            )
-        else:
-            p.unread_count = 0
+        p.unread_count = counts[p.id]
         p.assigned_username = p.assigned.username if p.assigned else None
+    return {'items': procedures, 'next_cursor': encode_cursor(procedures[-1], context) if has_more else None}
 
-    return procedures
+
+@router.get('/{procedure_id}/detail', response_model=procedure_schema.ProcedureDetail)
+def read_procedure_detail(procedure_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    procedure = get_scoped_procedure_or_404(db, current_user, procedure_id)
+    procedure.assigned_username = procedure.assigned.username if procedure.assigned else None
+    return procedure
 
 
 @router.get("/{procedure_id}/tracking", response_model=procedure_schema.ProcedureTracking)

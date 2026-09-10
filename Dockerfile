@@ -17,7 +17,7 @@ COPY app/ ./app/
 COPY static/ ./static/
 COPY init_db.py ./
 
-RUN useradd -m appuser && chown -R appuser:appuser /app
+RUN mkdir -p /app/exports && useradd -m appuser && chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 8000

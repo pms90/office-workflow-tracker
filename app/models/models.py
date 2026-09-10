@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from enum import Enum as PyEnum
 from typing import List, Optional
 
-from sqlalchemy import ForeignKey, String, Integer, DateTime, Enum, Text, UniqueConstraint
+from sqlalchemy import ForeignKey, String, Integer, DateTime, Enum, Text, UniqueConstraint, JSON, Boolean
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -113,3 +113,26 @@ class SystemSetting(Base):
     __tablename__ = "system_settings"
     key: Mapped[str] = mapped_column(String(50), primary_key=True)
     value: Mapped[str] = mapped_column(String(255), nullable=False)
+
+
+class ExportJob(Base):
+    __tablename__ = 'export_jobs'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    owner_id: Mapped[Optional[int]] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), index=True)
+    filters: Mapped[dict] = mapped_column(JSON)
+    timezone: Mapped[str] = mapped_column(String(100))
+    include_tracking: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(20), default='queued', index=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+    rows_written: Mapped[int] = mapped_column(default=0)
+    error: Mapped[Optional[str]] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    snapshot_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class ExportMember(Base):
+    __tablename__ = 'export_members'
+    job_id: Mapped[str] = mapped_column(ForeignKey('export_jobs.id', ondelete='CASCADE'), primary_key=True)
+    # No FK to procedures: deletion must not silently remove the permission manifest.
+    procedure_id: Mapped[int] = mapped_column(primary_key=True)

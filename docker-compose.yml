@@ -27,11 +27,47 @@ services:
       SECRET_KEY: ${SECRET_KEY:-super-secret-key-change-me-in-production}
       ALGORITHM: ${ALGORITHM:-HS256}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-480}
+      EXPORT_DIR: /app/exports
+      EXPORT_TTL_HOURS: ${EXPORT_TTL_HOURS:-24}
+    volumes:
+      - exports:/app/exports:ro
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    build: .
+    command: ["python", "-m", "app.migrate"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin123}@db:5432/${POSTGRES_DB:-owt_db}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  export-worker:
+    build: .
+    command: ["python", "-m", "app.export_worker"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin123}@db:5432/${POSTGRES_DB:-owt_db}
+      EXPORT_DIR: /app/exports
+      EXPORT_TTL_HOURS: ${EXPORT_TTL_HOURS:-24}
+      EXPORT_CONCURRENCY: ${EXPORT_CONCURRENCY:-2}
+      EXPORT_MAX_BYTES: ${EXPORT_MAX_BYTES:-2147483648}
+    volumes:
+      - exports:/app/exports
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
 
 volumes:
   pgdata:
+  exports:

@@ -406,7 +406,7 @@
                                 <thead id="proceduresTableHeader">
                                     <tr>
                                         <th id="col-select" class="table-header text-center table-header-checkbox">
-                                            <input id="selectAllProcedures" type="checkbox" class="table-select-checkbox" onclick="toggleSelectAllProcedures(event)">
+                                            <input id="selectAllProcedures" type="checkbox" class="table-select-checkbox" aria-label="Seleccionar pagina actual" title="Seleccionar pagina actual" onclick="toggleSelectAllProcedures(event)">
                                         </th>
                                         <th id="col-ref" class="table-header">Ref</th>
                                         <th id="col-priority" class="table-header text-center">Prioridad</th>
@@ -418,6 +418,15 @@
                                 </thead>
                                 <tbody id="proceduresTableBody"></tbody>
                             </table>
+                        </div>
+                        <div class="procedure-pagination">
+                            <button id="pagePrevious" class="btn-clear-filter" onclick="changePage(-1)" disabled>Anterior</button>
+                            <span id="pageStatus" role="status" aria-live="polite"></span>
+                            <button id="pageNext" class="btn-clear-filter" onclick="changePage(1)" disabled>Siguiente</button>
+                            <label>Por pagina <select id="pageSize" class="filter-input" onchange="loadProcedures()">
+                                <option value="25">25</option><option value="50" selected>50</option><option value="100">100</option>
+                            </select></label>
+                            <button class="btn-clear-filter" onclick="loadProcedures()">Actualizar</button>
                         </div>
                     </div>
 
@@ -1268,15 +1277,63 @@
             document.getElementById('newAssignSearch').value = newFormAssignedId !== null ? el.innerText : '';
         }
 
-        async function loadProcedures() {
-            const res = await apiFetch('/api/procedures/');
-            if (res.ok) {
-                const procedures = await res.json();
-                allProcedures = currentProcedureView === 'assigned'
-                    ? procedures.filter(p => p.assigned_id === userData?.id)
-                    : procedures;
-                applyFilters();
+        let pageCursors = [null], pageIndex = 0, nextCursor = null;
+        let listRequest = 0, listController, filterTimer;
+
+        function procedureFilters() {
+            return {
+                title: document.getElementById('filterId').value.trim(),
+                assigned: document.getElementById('filterAssigned')?.value.trim() || '',
+                sector_id: Number(document.getElementById('filterSector')?.value) || null,
+                statuses: [...activeStatuses],
+                date_from: document.getElementById('filterDateFrom').value || null,
+                date_to: document.getElementById('filterDateTo').value || null,
+                view: currentProcedureView === 'assigned' ? 'assigned' : 'monitor'
+            };
+        }
+
+        async function loadProcedures(reset = true) {
+            clearTimeout(filterTimer);
+            const request = ++listRequest;
+            listController?.abort();
+            listController = new AbortController();
+            if (reset) { pageCursors = [null]; pageIndex = 0; }
+            resetProcedureViewState();
+            allProcedures = []; filteredProcedures = []; renderProcedures([]);
+            const status = document.getElementById('pageStatus');
+            status.textContent = 'Cargando...';
+            document.getElementById('pagePrevious').disabled = true;
+            document.getElementById('pageNext').disabled = true;
+            const params = new URLSearchParams();
+            Object.entries(procedureFilters()).forEach(([key, value]) => {
+                if (Array.isArray(value)) value.forEach(item => params.append(key, item));
+                else if (value !== null && value !== '') params.set(key, value);
+            });
+            params.set('limit', document.getElementById('pageSize').value);
+            if (pageCursors[pageIndex]) params.set('cursor', pageCursors[pageIndex]);
+            try {
+                const res = await apiFetch('/api/procedures/?' + params, { signal: listController.signal });
+                const data = await res.json();
+                if (request !== listRequest) return;
+                if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Filtros no validos');
+                allProcedures = data.items; filteredProcedures = data.items;
+                nextCursor = data.next_cursor;
+                renderProcedures(data.items);
+                status.textContent = `Pagina ${pageIndex + 1}: ${data.items.length} tramites`;
+                document.getElementById('pagePrevious').disabled = pageIndex === 0;
+                document.getElementById('pageNext').disabled = !nextCursor;
+            } catch (error) {
+                if (request === listRequest && error.name !== 'AbortError') {
+                    status.textContent = error.message;
+                    document.getElementById('pagePrevious').disabled = pageIndex === 0;
+                }
             }
+        }
+
+        function changePage(direction) {
+            if (direction > 0) { if (!nextCursor) return; pageCursors[++pageIndex] = nextCursor; }
+            else if (pageIndex > 0) pageIndex--;
+            loadProcedures(false);
         }
 
         const activeStatuses = new Set();
@@ -1294,30 +1351,16 @@
         }
 
         function applyFilters(refInput) {
-            const refVal = (refInput !== undefined ? String(refInput) : document.getElementById('filterId').value).trim().toLowerCase();
-            const sectorVal = document.getElementById('filterSector') ? document.getElementById('filterSector').value : '';
-            const assignedVal = document.getElementById('filterAssigned') ? document.getElementById('filterAssigned').value.trim().toLowerCase() : '';
-            const dateFromVal = document.getElementById('filterDateFrom').value;
-            const dateToVal = document.getElementById('filterDateTo').value;
-
-            const filtered = allProcedures.filter(p => {
-                if (refVal && !p.title.toLowerCase().includes(refVal)) return false;
-                if (sectorVal && String(p.sector_id) !== sectorVal) return false;
-                if (activeStatuses.size > 0 && !activeStatuses.has(p.status)) return false;
-                if (assignedVal && !(p.assigned_username || '').toLowerCase().includes(assignedVal)) return false;
-                if (dateFromVal) {
-                    const procDay = formatIsoDate(p.created_at);
-                    if (procDay < dateFromVal) return false;
-                }
-                if (dateToVal) {
-                    const procDay = formatIsoDate(p.created_at);
-                    if (procDay > dateToVal) return false;
-                }
-                return true;
-            });
-
-            filteredProcedures = filtered;
-            renderProcedures(filtered);
+            clearTimeout(filterTimer);
+            ++listRequest;
+            listController?.abort();
+            nextCursor = null;
+            document.getElementById('pagePrevious').disabled = true;
+            document.getElementById('pageNext').disabled = true;
+            resetProcedureViewState();
+            allProcedures = []; filteredProcedures = []; renderProcedures([]);
+            document.getElementById('pageStatus').textContent = 'Actualizando filtros...';
+            filterTimer = setTimeout(() => loadProcedures(), 300);
         }
 
         function clearFilters() {
@@ -1328,8 +1371,7 @@
             if (document.getElementById('filterAssigned')) document.getElementById('filterAssigned').value = '';
             document.getElementById('filterDateFrom').value = '';
             document.getElementById('filterDateTo').value = '';
-            filteredProcedures = allProcedures;
-            renderProcedures(allProcedures);
+            applyFilters();
         }
 
         function renderProcedures(procedures) {
@@ -1556,12 +1598,15 @@
             document.getElementById('commentSection').classList.remove('hidden');
 
             await apiFetch(`/api/procedures/${id}/read`, { method: 'POST' });
+            if (currentProcId !== id) return;
 
             // Cargar ambos paneles en paralelo
             loadComments(id);
             loadDetail(id);
             loadActionPanel(id);
-            setTimeout(loadProcedures, 200);
+            const procedure = allProcedures.find(item => item.id === id);
+            if (procedure) procedure.unread_count = 0;
+            renderProcedures(filteredProcedures);
         }
 
         let currentSidebarTab = 'seguimiento';
@@ -1623,6 +1668,7 @@
             const res = await apiFetch(`/api/procedures/${id}/tracking`);
             if (res.ok) {
                 const tracking = await res.json();
+                if (currentProcId !== id) return;
                 const list = document.getElementById('commentsList');
                 const comments = tracking.comments.map(c => {
                     const isSystem = c.text.includes("[SISTEMA]");
@@ -1645,9 +1691,10 @@
         }
 
         async function loadDetail(id) {
-            // Buscar en el listado local primero
-            const p = allProcedures.find(x => x.id === id);
-            if (!p) return;
+            const response = await apiFetch(`/api/procedures/${id}/detail`);
+            if (!response.ok) return;
+            const p = await response.json();
+            if (currentProcId !== id) return;
             const statusLabels = { 'Pendiente': 'Pendiente', 'En Proceso': 'En Proceso', 'Detenido': 'Detenido', 'Finalizado': 'Finalizado' };
             const now = Date.now();
             const created = parseDate(p.created_at);
@@ -1922,7 +1969,7 @@
             const data = await res.json();
             appTimezone = data.timezone;
             alert('Zona horaria configurada correctamente: ' + appTimezone);
-            if (allProcedures.length > 0) renderProcedures(filteredProcedures);
+            loadProcedures();
             if (currentProcId) loadDetail(currentProcId);
         });
 
@@ -1931,102 +1978,67 @@
         if (localStorage.getItem('access_token')) initApp();
 
         function openExportModal() {
-            const count = filteredProcedures.length;
             document.getElementById('exportModalSubtitle').innerText =
-                `Se exportarán ${count} trámite${count !== 1 ? 's' : ''} según los filtros activos.`;
+                'Se exportaran TODOS los resultados de los filtros activos, no solo esta pagina. Los datos se fijan al iniciar la generacion.';
             document.getElementById('exportIncludeTracking').checked = false;
             document.getElementById('exportModal').classList.remove('hidden');
+            refreshExports();
         }
 
         function closeExportModal() {
             document.getElementById('exportModal').classList.add('hidden');
         }
 
-        function csvEscape(val) {
-            const str = (val === null || val === undefined) ? '' : String(val);
-            if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-                return '"' + str.replace(/"/g, '""') + '"';
-            }
-            return str;
+        async function exportCSV() {
+            const button = document.getElementById('exportStart');
+            button.disabled = true;
+            try {
+                const res = await apiFetch('/api/exports/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filters: procedureFilters(), include_tracking: document.getElementById('exportIncludeTracking').checked }) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Filtros no validos');
+                await refreshExports();
+            } catch (error) { document.getElementById('exportJobs').textContent = error.message; }
+            finally { button.disabled = false; }
         }
 
-        async function exportCSV() {
-            const includeTracking = document.getElementById('exportIncludeTracking').checked;
-            const procedures = filteredProcedures;
-            const rows = [];
-
-            const baseHeaders = ['Referencia', 'Estado', 'Prioridad', 'Asignado', 'Fecha Inicio', 'Días Activo', 'Fecha Finalización', 'Descripción'];
-            const trackingHeaders = ['Tipo Evento', 'Fecha Evento', 'Actor', 'Detalle'];
-            const headers = includeTracking ? [...baseHeaders, ...trackingHeaders] : baseHeaders;
-            rows.push(headers.map(csvEscape).join(','));
-
-            // Si se incluye seguimiento, obtener tracking de todos los trámites en paralelo
-            const trackingMap = {};
-            if (includeTracking) {
-                await Promise.all(procedures.map(async p => {
-                    const res = await apiFetch(`/api/procedures/${p.id}/tracking`);
-                    trackingMap[p.id] = res.ok ? await res.json() : { comments: [], logs: [] };
-                }));
+        let exportTimer, exportRequest = 0;
+        async function refreshExports() {
+            clearTimeout(exportTimer);
+            const request = ++exportRequest;
+            if (document.getElementById('exportModal').classList.contains('hidden')) return;
+            try {
+                const res = await apiFetch('/api/exports/');
+                if (!res.ok) throw new Error('No se pudieron consultar las exportaciones');
+                const jobs = await res.json();
+                if (request !== exportRequest) return;
+                const labels = { queued: 'En cola', running: 'Generando', ready: 'Lista', failed: 'Error' };
+                const elements = jobs.map(job => {
+                    const row = createTextElement('div', '', `${labels[job.status]}: ${job.rows_written} tramites. Intento ${job.attempts}. ${job.error || ''}`);
+                    if (job.snapshot_at) row.append(createTextElement('div', '', `Snapshot: ${formatDateTime(job.snapshot_at)}. Vence: ${formatDateTime(job.expires_at)}`));
+                    if (job.status === 'ready') {
+                        const button = createTextElement('button', 'btn-arba', 'Descargar CSV');
+                        button.addEventListener('click', async () => {
+                            button.disabled = true;
+                            try {
+                                const response = await apiFetch(`/api/exports/${job.id}/download`, { method: 'POST' });
+                                const data = await response.json();
+                                if (!response.ok) throw new Error(data.detail || 'Descarga no disponible');
+                                // Browser download streams to disk; no multi-GB Blob in JS memory.
+                                const link = document.createElement('a'); link.href = data.url; link.download = '';
+                                document.body.append(link); link.click(); link.remove();
+                            } catch (error) { alert(error.message); }
+                            finally { button.disabled = false; }
+                        });
+                        row.append(button);
+                    }
+                    return row;
+                });
+                document.getElementById('exportJobs').replaceChildren(...elements);
+            } catch (error) {
+                if (request === exportRequest) document.getElementById('exportJobs').textContent = error.message;
             }
-
-            procedures.forEach(p => {
-                const started = parseDate(p.created_at);
-                const finished = parseDate(p.finished_at);
-                const endDate = (p.status === 'Finalizado' && finished) ? finished : new Date();
-                const days = started ? Math.ceil((endDate - started) / 86400000) : '';
-                const baseRow = [
-                    p.title,
-                    p.status,
-                    p.priority,
-                    p.assigned_username || '',
-                    started ? formatDate(started) : '',
-                    days,
-                    finished ? formatDate(finished) : '',
-                    p.description || ''
-                ];
-
-                if (includeTracking) {
-                    rows.push([...baseRow, '', '', '', ''].map(csvEscape).join(','));
-
-                    const tracking = trackingMap[p.id] || { comments: [], logs: [] };
-                    const events = [];
-                    (tracking.logs || []).forEach(log => {
-                        events.push({
-                            type: 'Cambio de Estado',
-                            date: parseDate(log.timestamp),
-                            actor: '-',
-                            detail: `${log.old_status || 'Creado'} → ${log.new_status}`
-                        });
-                    });
-                    (tracking.comments || []).forEach(c => {
-                        events.push({
-                            type: 'Comentario',
-                            date: parseDate(c.created_at),
-                            actor: c.username || '',
-                            detail: c.text
-                        });
-                    });
-                    events.sort((a, b) => ((a.date || 0) - (b.date || 0)));
-                    events.forEach(ev => {
-                        const empty = new Array(baseHeaders.length).fill('');
-                        rows.push([...empty, ev.type, ev.date ? formatDateTime(ev.date) : '', ev.actor, ev.detail].map(csvEscape).join(','));
-                    });
-                } else {
-                    rows.push(baseRow.map(csvEscape).join(','));
-                }
-            });
-
-            const csvContent = '\uFEFF' + rows.join('\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `tramites_${new Date().toISOString().slice(0, 10)}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            closeExportModal();
+            if (request === exportRequest) exportTimer = setTimeout(refreshExports, 2500);
         }
     </script>
 
@@ -2046,8 +2058,9 @@
             </div>
             <div class="modal-actions">
                 <button onclick="closeExportModal()" class="btn-modal-cancel">Cancelar</button>
-                <button onclick="exportCSV()" class="btn-arba">Descargar CSV</button>
+                <button id="exportStart" onclick="exportCSV()" class="btn-arba">Generar CSV</button>
             </div>
+            <div id="exportJobs" role="status" aria-live="polite" style="max-height:45vh;overflow:auto;margin-top:1rem;"></div>
         </div>
     </div>
 

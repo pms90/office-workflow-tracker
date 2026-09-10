@@ -53,7 +53,7 @@ Aplicación monolítica: backend FastAPI + frontend HTML/JS vanilla (servido com
 - El frontend es una SPA-like servida por la propia FastAPI desde `/static`.
 - La API expone endpoints bajo `/api/auth` y `/api/procedures`.
 - En Docker, `app` y `db` comparten una red; `app` conecta a `db:5432`.
-- Las tablas se crean automáticamente al arranque con `Base.metadata.create_all` (no hay migraciones).
+- El servicio `migrate` crea las tablas e índices para instalaciones nuevas y existentes antes de arrancar API y worker. Ver [listado y exportación](#13-listado-y-exportación).
 
 ---
 
@@ -126,8 +126,12 @@ pip install -r requirements.txt
 # 4. Variables de entorno (ajusta host/puerto si tu Postgres no está en 127.0.0.1:5433)
 $env:DATABASE_URL = "postgresql://admin:admin123@127.0.0.1:5433/owt_db"
 
-# 5. Arrancar (crea tablas automáticamente)
+# 5. Migrar y arrancar
+python -m app.migrate
+$env:EXPORT_DIR = "$PWD/exports"
 uvicorn main:app --reload
+# En otra terminal, con DATABASE_URL y EXPORT_DIR iguales:
+# python -m app.export_worker
 ```
 
 - App: http://localhost:8000
@@ -286,7 +290,8 @@ Todas las rutas (excepto `/login`) requieren header `Authorization: Bearer <JWT>
 | Método | Path | Descripción | Rol / Scope |
 |---|---|---|---|
 | GET | `/api/procedures/stats?period=30&sector_id=` | Estadísticas (counts, stock diario, iniciados/finalizados por día, avg resolución) | cualquiera (con scope) |
-| GET | `/api/procedures/?skip=0&limit=100` | Listar trámites (con `unread_count` por usuario) | cualquiera (con scope) |
+| GET | `/api/procedures/?limit=50&cursor=` | Página `{items,next_cursor}`, sin descripción, con `unread_count` | cualquiera (con scope) |
+| GET | `/api/procedures/{id}/detail` | Detalle con descripción, sin historial | cualquiera (con scope) |
 | GET | `/api/procedures/{id}/tracking` | Seguimiento: logs + comentarios de un trámite | cualquiera (con scope) |
 | POST | `/api/procedures/{id}/read` | Marcar trámite como leído (actualiza `ProcedureView`) | cualquiera |
 | POST | `/api/procedures/` | Crear trámite | cualquiera (gestor se auto-asigna) |
@@ -351,11 +356,80 @@ Estos scripts viven en el repo pero **no se copian a la imagen Docker** (están 
 
 ## 12. Limitaciones / Roadmap
 
-- **Sin migraciones (Alembic):** el esquema se crea con `create_all`. Adecuado mientras el modelo es estable, pero ante cambios de schema en producción se necesitan migraciones controladas.
+- **Migración específica:** `python -m app.migrate` instala las tablas de exportación e índices de esta versión; no sustituye un historial general de migraciones para futuros cambios de columnas.
 - **`SECRET_KEY` con default inseguro:** hardcoded como fallback en `app/core/config.py`. Debe sobreescribirse vía `.env` en cualquier entorno no local.
 - **Frontend monolítico:** `static/index.html` tiene ~1800 líneas (HTML+CSS+JS). Si la complejidad sigue creciendo, conviene modularizar o pasar a un framework.
-- **Sin tests automatizados:** no hay suite de tests. Antes de producción conviene añadir tests de los endpoints y de la lógica de permisos.
+- **Tablero fuera de alcance:** `/stats` mantiene el cálculo actual de stock diario en memoria. La escalabilidad del listado/exportación no implica que el tablero esté optimizado para un millón de registros.
 - **Sin HTTPS:** la app sirve HTTP plano en el puerto 8000. Para exposición a internet, poner un reverse proxy (Caddy, Nginx, Traefik) delante.
 - **`passlib` 1.7.4 + `bcrypt` 5.x:** incompatibilidad conocida. Por eso `requirements.txt` pinnear `bcrypt<4.1`. Migración futura: pasar a `pwdlib` o usar `bcrypt` directo.
 
 Ver `.notes/improvement_suggestions.md` para un análisis más detallado de mejoras propuestas.
+
+## 13. Listado y exportación
+
+El listado ordena por `created_at DESC, id DESC`, con cursor, 50 registros por defecto y máximo 100. No usa `OFFSET` ni calcula un total global. Anterior conserva los cursores visitados; cambiar filtros, vista o tamaño vuelve a la primera página y vacía la selección. La selección y las acciones abarcan sólo la página visible. El listado es vivo, no un snapshot entre páginas: inserciones nuevas aparecen al actualizar; cambios de filtros/permisos pueden cambiar las páginas anteriores.
+
+Filtros compartidos por listado y CSV: `title` y `assigned` (subcadena literal sin distinguir mayúsculas), `sector_id`, `statuses` repetido, `date_from`, `date_to` inclusivas, `view=monitor|assigned`. Se aplican además los permisos del usuario. Las fechas se convierten de medianoches locales a UTC usando la zona configurada, incluyendo cambios de horario estacional. El cursor queda vinculado al usuario, su scope, filtros y zona. El contrato anterior de array y `skip` se reemplaza por `{items,next_cursor}`; actualizar API y estáticos conjuntamente.
+
+### Exportaciones persistidas
+
+| Método | Ruta | Uso |
+|---|---|---|
+| POST | `/api/exports/` | `{filters: {...}, include_tracking: false}`; devuelve `202` con ID |
+| GET | `/api/exports/` | Últimos 20 trabajos no vencidos del propietario |
+| GET | `/api/exports/{id}` | Estado, intentos, trámites escritos, snapshot y vencimiento |
+| POST | `/api/exports/{id}/download` | Bearer del propietario; autoriza cookie HttpOnly de 2 minutos y devuelve URL |
+| GET | `/api/exports/{id}/file` | Descarga incremental con esa cookie, sin JWT en URL ni Blob gigante |
+
+`export-worker` es un proceso separado. Cada intento abre una transacción PostgreSQL `REPEATABLE READ` al comenzar la generación, no al encolar. Todos los lotes, descripciones y eventos pertenecen al mismo snapshot. Las fechas del CSV usan la zona guardada al solicitarlo; los días activos se calculan respecto al inicio del intento. Los reintentos empiezan desde cero con un snapshot nuevo, nunca anexan datos de snapshots diferentes.
+
+CSV UTF-8 con BOM, coma y escape estándar. Conserva las ocho columnas originales y, opcionalmente, cuatro columnas de seguimiento: una fila base por trámite seguida de eventos cronológicos. Los logs mantienen actor `-`. Las celdas que podrían ejecutar fórmulas en planillas se prefijan con apóstrofo. No se agregan partido/partida al formato anterior.
+
+La memoria está limitada a lotes de 500 trámites y 500 eventos del cursor SQL, más el tamaño de sus campos; un trámite con muchos eventos tampoco carga todo su historial. Hay una consulta de seguimiento por lote, no una por trámite. El manifiesto de IDs se almacena en PostgreSQL y permite volver a comprobar todos los permisos de descarga, incluyendo reasignaciones, cambios de rol/sector y eliminaciones. Si alguno dejó de ser visible, se deniega el archivo completo y se debe generar otro. Las comprobaciones ocurren al autorizar y al iniciar la descarga; no pueden retirar bytes ya descargados.
+
+### Despliegue y operación
+
+Hacer backup antes de actualizar. Para la instalación actual (columnas existentes sin cambios):
+
+```powershell
+docker compose -f docker-compose.yml build
+docker compose -f docker-compose.yml run --rm migrate
+docker compose -f docker-compose.yml up -d
+docker compose -f docker-compose.yml logs -f export-worker
+```
+
+La migración es idempotente. Crea `export_jobs`, `export_members`, índices compuestos de fecha/ID por scope/estado, índices de eventos por trámite/fecha y GIN trigram para búsquedas. Los índices de tablas existentes se crean `CONCURRENTLY`, fuera de una transacción. El usuario de migración debe poder crear `pg_trgm` (o el DBA debe instalar la extensión previamente). No ejecutar dos migraciones simultáneas. El servicio no ejecuta los antiguos scripts puntuales `fix_db.py`/`update_db.py`.
+
+El volumen nombrado `exports` se comparte entre worker (lectura/escritura) y API (sólo lectura), no se publica como estático y persiste tras reinicios. En local, configurar `EXPORT_DIR` a una carpeta compartida y escribible por el worker. El worker crea la carpeta. Nunca usar `docker compose down -v` si se deben conservar base y exportaciones.
+
+Variables de entorno del proceso (Compose las admite también para interpolación):
+
+| Variable | Default | Uso |
+|---|---|---|
+| `EXPORT_DIR` | `/app/exports` | Mismo almacenamiento para API y workers |
+| `EXPORT_TTL_HOURS` | `24` | Vencimiento en cola y retención tras completar |
+| `EXPORT_CONCURRENCY` | `2` | Límite global de workers generando, mediante advisory locks |
+| `EXPORT_MAX_BYTES` | `2147483648` | Tamaño máximo por archivo; superar el límite falla explícitamente, nunca trunca el CSV |
+
+Se inicia un worker por defecto. Para ejecutar dos en paralelo: `docker compose -f docker-compose.yml up -d --scale export-worker=2`. Todos deben tener el mismo límite de concurrencia y volumen. Máximo dos trabajos pendientes por propietario, tres intentos automáticos con pausa de polling de dos segundos. Un proceso caído libera su advisory lock; otro worker recupera el trabajo `running` persistido. El progreso se actualiza por lote. El archivo parcial sólo se publica mediante renombrado atómico al terminar.
+
+El worker limpia archivos, manifiestos y trabajos vencidos entre generaciones; si todos están ocupados, la limpieza se demora hasta que haya un slot libre. La API deniega inmediatamente trabajos vencidos. Supervisar espacio libre, duración de snapshots, logs del worker y crecimiento de tablas; una transacción de exportación larga retiene versiones MVCC y puede demorar vacuum. No hay cuota global de disco ni cancelación manual en esta versión. Aumentar el límite de archivo sólo con capacidad disponible. Detrás de un proxy HTTPS, configurar correctamente los headers de proxy confiables para que la cookie use `Secure`.
+
+### Verificación
+
+Usar exclusivamente una base PostgreSQL vacía y desechable: los tests crean y eliminan todas sus tablas de aplicación. No apuntar `TEST_DATABASE_URL` a la base de trabajo.
+
+```powershell
+pip install -r requirements-dev.txt
+$env:TEST_DATABASE_URL = 'postgresql://test:test@127.0.0.1:55439/gestor_test'
+python -m unittest discover -s tests -v
+$env:RUN_SCALE_TEST = '1'
+python -m unittest discover -s tests -v
+node tests/check_frontend.cjs
+# Opcional: instalar Playwright y su Chromium o indicar CHROME_PATH a Chrome.
+node tests/browser_smoke.cjs
+```
+
+La suite comprueba límites/cursor, permisos, filtros, medianoches locales, no leídos, detalle, CSV completo con seguimiento, protección de fórmulas, autenticación/propiedad, revocación, snapshot concurrente, recuperación, exclusión mutua, reintentos y TTL. La prueba opcional inserta un millón de filas, navega a una página profunda y verifica todas las filas del CSV sin cargarlas juntas en memoria. El smoke de navegador usa API simulada para probar interacción y carga desktop/mobile; no reemplaza las pruebas PostgreSQL de API/worker.
+
+`tests/docker_flow.py` comprueba el flujo HTTP real contra una instalación **desechable**, con `init_db.py` ejecutado y API/worker arrancados como procesos separados. Requiere `API_BASE_URL` y usa las credenciales seed `admin/admin123`; crea un trámite y una exportación de prueba. No ejecutarlo contra producción.

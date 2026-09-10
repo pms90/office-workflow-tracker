@@ -68,9 +68,13 @@ class ProcedureUpdate(BaseModel):
     assigned_id: Optional[int] = None
 
 
-class ProcedureLight(ProcedureBase):
+class ProcedureLight(BaseModel):
     """Schema liviano para el listado: sin comentarios ni logs."""
     id: int
+    title: str
+    priority: ProcedurePriority
+    partido: Optional[int] = None
+    partida: Optional[int] = None
     status: ProcedureStatus
     creator_id: int
     assigned_id: Optional[int]
@@ -97,7 +101,16 @@ class ProcedureTracking(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class Procedure(ProcedureLight):
+class ProcedurePage(BaseModel):
+    items: List[ProcedureLight]
+    next_cursor: Optional[str] = None
+
+
+class ProcedureDetail(ProcedureLight):
+    description: Optional[str] = None
+
+
+class Procedure(ProcedureDetail):
     """Schema completo (usado en create/update). Incluye comentarios y logs."""
     comments: List[Comment] = []
     logs: List[ProcedureLog] = []
