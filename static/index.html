@@ -323,11 +323,12 @@
                             </div>
 
                             <form id="adminUserForm" class="admin-form" autocomplete="off">
+                                <p id="adminUserFormTitle" class="admin-card-subtitle" aria-live="polite">Crear usuario</p>
                                 <input type="hidden" id="adminUserId">
                                 <div class="admin-form-grid">
                                     <div class="new-form-group">
                                         <label class="form-label">Usuario</label>
-                                        <input id="adminUsername" type="text" required placeholder="Nombre de usuario">
+                                        <input id="adminUsername" type="text" required maxlength="50" placeholder="Nombre de usuario">
                                     </div>
                                     <div class="new-form-group">
                                         <label class="form-label">Contraseña</label>
@@ -349,7 +350,7 @@
                                 </div>
                                 <div class="admin-actions-row">
                                     <button id="adminUserCancel" type="button" class="btn-modal-cancel hidden" onclick="resetAdminUserForm()">Cancelar</button>
-                                    <button type="submit" class="btn-arba">Guardar Usuario</button>
+                                    <button id="adminUserSave" type="submit" class="btn-arba">Crear usuario</button>
                                 </div>
                             </form>
 
@@ -928,9 +929,12 @@
             document.getElementById('adminUserRole').value = '0';
             document.getElementById('adminUserSector').value = '';
             document.getElementById('adminUserCancel').classList.add('hidden');
+            document.getElementById('adminUserFormTitle').textContent = 'Crear usuario';
+            document.getElementById('adminUserSave').textContent = 'Crear usuario';
         }
 
         function startEditAdminUser(userId) {
+            if (document.getElementById('adminUserSave').disabled) return;
             const user = adminUsers.find(item => item.id === userId);
             if (!user) return;
             editingAdminUserId = user.id;
@@ -940,6 +944,10 @@
             document.getElementById('adminUserRole').value = String(user.role);
             document.getElementById('adminUserSector').value = user.sector_id != null ? String(user.sector_id) : '';
             document.getElementById('adminUserCancel').classList.remove('hidden');
+            document.getElementById('adminUserFormTitle').textContent = `Editar usuario: ${user.username}`;
+            document.getElementById('adminUserSave').textContent = 'Guardar cambios';
+            document.getElementById('adminUserForm').scrollIntoView({ block: 'center' });
+            document.getElementById('adminUsername').focus({ preventScroll: true });
         }
 
         function resetAdminSectorForm() {
@@ -1885,6 +1893,11 @@
             const sectorValue = document.getElementById('adminUserSector').value;
             const sectorId = sectorValue === '' ? null : parseInt(sectorValue);
 
+            if (!username) {
+                alert('El nombre de usuario no puede estar vacío.');
+                return;
+            }
+
             if (!editingAdminUserId && !password) {
                 alert('La contraseña es obligatoria al crear un usuario.');
                 return;
@@ -1901,26 +1914,41 @@
 
             const url = editingAdminUserId ? `/api/auth/users/${editingAdminUserId}` : '/api/auth/users';
             const method = editingAdminUserId ? 'PATCH' : 'POST';
-            const res = await apiFetch(url, {
-                method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-            });
+            const saveButton = document.getElementById('adminUserSave');
+            if (saveButton.disabled) return;
+            const controls = [...document.getElementById('adminUserForm').elements];
+            controls.forEach(control => control.disabled = true);
+            try {
+                const res = await apiFetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
 
-            if (!res.ok) {
-                const error = await res.json().catch(() => ({ detail: 'No se pudo guardar el usuario' }));
-                let message = 'No se pudo guardar el usuario';
-                if (typeof error.detail === 'string') {
-                    message = error.detail;
-                } else if (Array.isArray(error.detail)) {
-                    message = error.detail.map(d => d.msg || d.detail || JSON.stringify(d)).join('\n');
+                if (!res.ok) {
+                    const error = await res.json().catch(() => ({ detail: 'No se pudo guardar el usuario' }));
+                    let message = 'No se pudo guardar el usuario';
+                    if (typeof error.detail === 'string') {
+                        message = error.detail;
+                    } else if (Array.isArray(error.detail)) {
+                        message = error.detail.map(d => d.msg || d.detail || JSON.stringify(d)).join('\n');
+                    }
+                    alert(message);
+                    return;
                 }
-                alert(message);
-                return;
-            }
 
-            resetAdminUserForm();
-            await loadAdminUsers();
+                const savedUser = await res.json();
+                if (savedUser.id === userData.id) {
+                    userData = savedUser;
+                    document.getElementById('userNameDisplay').innerText = savedUser.username;
+                }
+                resetAdminUserForm();
+                await loadAdminUsers();
+            } catch (error) {
+                alert('No se pudo completar la operación. Comprueba la conexión y recarga la lista antes de reintentar.');
+            } finally {
+                controls.forEach(control => control.disabled = false);
+            }
         });
 
         document.getElementById('adminSectorForm').addEventListener('submit', async (e) => {

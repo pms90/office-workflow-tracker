@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db import get_db
 from app.models.models import User, Role
-from app.schemas.token import TokenData
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
 
@@ -23,14 +22,20 @@ def get_current_user(
     )
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        username: str = payload.get("sub")
-        if username is None:
+        version = payload.get("token_version")
+        subject = payload.get("sub")
+        # Never interpret legacy usernames (including numeric ones) as user IDs.
+        if type(version) is not int or version != 2:
             raise credentials_exception
-        token_data = TokenData(username=username)
-    except JWTError:
+        if not isinstance(subject, str) or not subject.isascii() or not subject.isdecimal():
+            raise credentials_exception
+        user_id = int(subject)
+        if not 0 < user_id <= 2147483647:
+            raise credentials_exception
+    except (JWTError, ValueError):
         raise credentials_exception
     
-    user = db.query(User).filter(User.username == token_data.username).first()
+    user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise credentials_exception
     return user

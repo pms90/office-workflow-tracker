@@ -61,7 +61,7 @@ def login_access_token(
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return {
         "access_token": security.create_access_token(
-            {"sub": user.username}, expires_delta=access_token_expires
+            {"sub": str(user.id), "token_version": 2}, expires_delta=access_token_expires
         ),
         "token_type": "bearer",
     }

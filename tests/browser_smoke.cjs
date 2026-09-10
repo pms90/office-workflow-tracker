@@ -10,6 +10,9 @@ const assert = require('node:assert/strict');
             const page = await browser.newPage({ viewport });
             const errors = [], listRequests = [], exports = [];
             const user = { id: 1, username: 'admin', role: 3, sector_id: 1 };
+            const edits = [], alerts = [];
+            let editFailure = false;
+            page.on('dialog', async dialog => { alerts.push(dialog.message()); await dialog.accept(); });
             const procedure = id => ({ id, title: `Ref ${id}`, status: 'Pendiente', priority: 'NORMAL',
                 assigned_id: 1, assigned_username: 'admin', sector_id: 1, unread_count: 1,
                 created_at: '2026-09-10T03:00:00Z', updated_at: '2026-09-10T03:00:00Z' });
@@ -23,6 +26,13 @@ const assert = require('node:assert/strict');
                 if (url.pathname === '/static/style.css') return route.fulfill({ contentType: 'text/css', body: fs.readFileSync('static/style.css', 'utf8') });
                 if (url.pathname === '/api/auth/me') return reply(user);
                 if (url.pathname === '/api/auth/users') return reply([user]);
+                if (url.pathname === '/api/auth/users/1' && route.request().method() === 'PATCH') {
+                    edits.push(route.request().postDataJSON());
+                    if (editFailure) return route.abort();
+                    Object.assign(user, edits.at(-1));
+                    return reply(user);
+                }
+                if (url.pathname === '/api/settings/timezones') return reply(['America/Argentina/Buenos_Aires']);
                 if (url.pathname === '/api/auth/sectors') return reply([{ id: 1, name: 'A' }]);
                 if (url.pathname === '/api/settings/') return reply({ timezone: 'America/Argentina/Buenos_Aires' });
                 if (url.pathname === '/api/procedures/') {
@@ -78,8 +88,36 @@ const assert = require('node:assert/strict');
             await page.waitForFunction(() => document.getElementById('exportJobs').textContent.includes('En cola'));
             const pager = await page.locator('.procedure-pagination').boundingBox();
             assert(pager.width <= viewport.width, `Pager overflows at ${viewport.width}px`);
+            await page.locator('#exportModal .btn-modal-cancel').click();
+            await page.evaluate(() => switchTab('admin'));
+            const editButton = page.locator('#adminUsersTableBody button').filter({ hasText: 'Editar' });
+            await editButton.click();
+            assert.equal(await page.locator('#adminUsername').inputValue(), 'admin');
+            assert.equal(await page.locator('#adminPassword').inputValue(), '');
+            assert.equal(await page.locator('#adminUserFormTitle').textContent(), 'Editar usuario: admin');
+            assert.equal(await page.locator('#adminUsername').evaluate(el => el === document.activeElement), true);
+            await page.locator('#adminUsername').fill('renamed');
+            await page.locator('#adminUserSave').click();
+            await page.waitForFunction(() => document.getElementById('adminUserSave').textContent === 'Crear usuario' && !document.getElementById('adminUserSave').disabled);
+            assert.deepEqual(edits[0], { username: 'renamed', role: 3, sector_id: 1 });
+            assert.equal(await page.locator('#userNameDisplay').textContent(), 'renamed');
+            assert.match(await page.locator('#adminUsersTableBody').textContent(), /renamed/);
+            await editButton.click();
+            await page.locator('#adminUsername').fill('   ');
+            await page.locator('#adminUserSave').click();
+            assert.equal(edits.length, 1);
+            assert.match(alerts.at(-1), /vacío/);
+            await page.locator('#adminUsername').fill('retry');
+            editFailure = true;
+            await page.locator('#adminUserSave').click();
+            await page.waitForFunction(() => !document.getElementById('adminUserSave').disabled);
+            assert.match(alerts.at(-1), /conexión/);
+            assert.equal(await page.locator('#adminUsername').inputValue(), 'retry');
+            await page.locator('#adminUserCancel').click();
+            assert.equal(await page.locator('#adminUsername').inputValue(), '');
+            assert.equal(await page.locator('#adminUserSave').textContent(), 'Crear usuario');
             assert.deepEqual(errors, []);
-            console.log(`Browser ${viewport.width}x${viewport.height}: pagination, selection, detail, filters, export state OK`);
+            console.log(`Browser ${viewport.width}x${viewport.height}: pagination, selection, detail, filters, export state, user editing OK`);
             await page.close();
         }
     } finally { await browser.close(); }

@@ -1,5 +1,5 @@
-from typing import Optional
-from pydantic import BaseModel, ConfigDict, model_validator
+from typing import Annotated, Optional
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 from app.models.models import Role
 
 
@@ -26,7 +26,11 @@ class UserBase(BaseModel):
     sector_id: Optional[int] = None
 
 
+Username = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+
+
 class UserCreate(UserBase):
+    username: Username
     password: str
 
     @model_validator(mode="after")
@@ -37,7 +41,7 @@ class UserCreate(UserBase):
 
 
 class UserUpdate(BaseModel):
-    username: Optional[str] = None
+    username: Optional[Username] = None
     password: Optional[str] = None
     role: Optional[Role] = None
     sector_id: Optional[int] = None
